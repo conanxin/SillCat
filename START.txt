@@ -1,0 +1,21 @@
+SillCat 0.1.0  |  窗台猫
+https://github.com/conanxin/SillCat
+
+解压到任意文件夹，双击 SillCat.exe。没有安装向导，也不会自动开机启动。
+如果工作窗口挡住它，按 Win+D 看桌面。重复启动只会保留一只猫。
+
+试一试
+  1. 在任务栏上方约一格的位置摆一个文件夹，再往斜上方一格摆第二个。
+  2. 等几秒，右键通知区域的小猫，选“过来走走”。它会自己挑落脚点。
+  3. 也可以直接把猫拖到文件夹上沿，松开鼠标。
+
+靠近猫头会引起注意，单击摸摸它。右键猫或通知区域图标可调整设置。
+若开启“鼠标穿透”，请从通知区域（可能在向上箭头内）关闭。
+移除时，从通知区域退出并删除程序。可选清理 %LOCALAPPDATA%\SillCat。
+
+Windows 10/11 · .NET Framework 4.8 or newer
+Extract and run SillCat.exe. Press Win+D to see the desktop.
+Place one folder just above the taskbar and another a row higher.
+Right-click the tray cat and choose Go exploring, or drag the cat onto a folder.
+Click to pet. Right-click the cat or tray icon for settings and Quit.
+In click-through mode, use the tray icon to turn it off.

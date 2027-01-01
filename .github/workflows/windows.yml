@@ -1,0 +1,25 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile, test and package
+        shell: powershell
+        run: .\build.ps1 -Test -Package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SillCat-Windows
+          path: |
+            build/SillCat-Windows.zip
+            build/SHA256SUMS.txt

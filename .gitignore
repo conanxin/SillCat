@@ -1,0 +1,6 @@
+/build/
+/.codex/
+.vs/
+*.user
+*.suo
+Thumbs.db
