@@ -77,6 +77,7 @@ namespace SillCat
                 buddy.SetSteps(cat.Steps);
                 buddy.Playful=playful;
                 buddy.FollowEyes=gaze;
+                buddy.NoticesIcons=noticeIcons;
                 buddy.DailyRhythm=rhythm;
                 pair=new Cat.Pair(cat,buddy);
                 companion=new CompanionWindow(cat.Scale,through);

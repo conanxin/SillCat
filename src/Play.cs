@@ -40,6 +40,7 @@ namespace SillCat
                 if (Chasing) StopPlay();
                 return;
             }
+            if (PointerCue(dx,dy,speed)) { teaseSide=0; return; }
             if (dy<5 || dy>138)
             {
                 teaseSide=0;

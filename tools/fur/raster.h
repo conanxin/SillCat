@@ -109,11 +109,11 @@ struct Canvas {
             prev=next;
         }
     }
-    void copy(Bytes &dest, int stride,int left,int top){
-        for(int j=0;j<H;j++)for(int i=0;i<W;i++){
+    void copy(Bytes &dest,int stride,int left,int top,int x=0,int y=0,int w=W,int h=H){
+        for(int j=0;j<h;j++)for(int i=0;i<w;i++){
             V color;int n=0;
             for(int k=0;k<S;k++)for(int l=0;l<S;l++){
-                auto &p=pix[(j*S+k)*X+i*S+l];
+                auto &p=pix[((j+y)*S+k)*X+(i+x)*S+l];
                 if(p.z>-800){color=color+p.col;++n;}
             }
             if(!n)continue;

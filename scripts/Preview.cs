@@ -12,7 +12,7 @@ namespace SillCat
     class Preview
     {
         const int W=960,H=540,Floor=482,Fps=25;
-        const double Scale=1.10;
+        const double Scale=1.015;
         static readonly Rectangle area = new Rectangle(0,0,W,Floor);
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xff000000)|rgb); }
         static void Box(Graphics g,int rgb,int x,int y,int w,int h,int r)
@@ -50,7 +50,7 @@ namespace SillCat
             using(var sky=new LinearGradientBrush(area,C(0xffdeb0),C(0xfba580),90))
             {
                 sky.InterpolationColors=new ColorBlend {
-                    Colors=new[]{C(0xf5edde),C(0xffe3c2),C(0xfabfa4),C(0xc3c4bc)},
+                    Colors=new[]{C(0xc5e6f4),C(0xfff0d7),C(0xffdeb6),C(0xe2caac)},
                     Positions=new float[]{0,.32f,.58f,1}};
                 g.FillRectangle(sky,area);
             }
@@ -81,7 +81,7 @@ namespace SillCat
                 new int[]{244,262,273,295,294,285,263,271,249,266,279,274,250,237,209,195,189},
                 new int[]{276,301,329,342,355,336,331,302,292,310,312,291,305,290,264,236,223},
                 new int[]{367,372,398,394,391,380,374,360,337,351,338,320,322,305,315,308,285}};
-            int[] colors={0xe5a98b,0xbd8980,0x897788,0x46566c,0x243d50};
+            int[] colors={0xe3b999,0xc29586,0x866f79,0x45586b,0x19394c};
             for(int j=0;j<levels.Length;j++)
             {
                 Point[] ridge=new Point[17];
@@ -127,20 +127,20 @@ namespace SillCat
 
         static void Caption(Graphics g,int chapter)
         {
-            string[] names={"换你来追我","开饭了","逗猫棒","纸箱里有谁","各回各的小窝"};
-            string[] labels={"CHASE","SNACK","FEATHER","HIDEAWAY","HOME"};
-            string[] notes={"到头一起转身，换一只领跑。","一小碗鱼干，慢慢吃。","在猫爪前移动鼠标，逗它来扑。","轻点纸箱，猫又会探出头来。","两只猫各自记得最喜欢的位置。"};
+            string[] names={"踩着晨光散步","耳朵先听见了","凑近闻一闻","身后有动静","谁先跑到那边"};
+            string[] labels={"FOOTFALL","ATTENTION","SNIFF","GLANCE","TROT"};
+            string[] notes={"肩胛一起一落，尾巴慢慢摆。","慢慢移动指针，看两只耳朵先后转动。","把指针轻轻移到鼻尖前方。","附近的图标换了位置，回头看看。","跑起来时，两条尾巴都扬了起来。"};
             using(var f=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var h=new Font("Microsoft YaHei UI",38,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var p=new Font("Microsoft YaHei UI",20,FontStyle.Regular,GraphicsUnit.Pixel))
-            using(var amber=new SolidBrush(C(0x98462f)))
-            using(var ink=new SolidBrush(C(0x282a37)))
-            using(var muted=new SolidBrush(C(0x593931)))
+            using(var amber=new SolidBrush(C(0x13657c)))
+            using(var ink=new SolidBrush(C(0x132e41)))
+            using(var muted=new SolidBrush(C(0x334b5d)))
             {
-                g.DrawString("SILLCAT     0.7       /       0"+(chapter+1)+"    "+labels[chapter],f,amber,321,28);
-                g.DrawString(names[chapter],h,ink,318,54);
-                g.DrawString(notes[chapter],p,muted,320,113);
-                for(int i=0;i<5;i++) Box(g,i==chapter?0x93412f:0xdeaa85,323+35*i,158,28,3,3);
+                g.DrawString("SILLCAT     0.8       /       0"+(chapter+1)+"    "+labels[chapter],f,amber,321,19);
+                g.DrawString(names[chapter],h,ink,318,45);
+                g.DrawString(notes[chapter],p,muted,320,101);
+                for(int i=0;i<5;i++) Box(g,i==chapter?0x21657d:0xabbcbb,323+35*i,138,28,3,3);
             }
         }
         static void Cursor(Graphics g,Point pos)
@@ -155,15 +155,12 @@ namespace SillCat
         }
         static void Main()
         {
-            var cat=new Cat(area,Scale,42);
+            var cat=new Cat(area,1.42,42);
+            cat.Resize(area,1.42,740); cat.Pin();
+            cat.Resize(area,1.42,230); cat.ReturnHome();
             var other=new Cat(area,Scale,103);
-            cat.Resize(area,Scale,190);
-            other.Resize(area,Scale,190+286*Scale);
-            other.ChangeCoat(Look.Blue);
-            cat.Playful=other.Playful=false;
-            var pair=new Cat.Pair(cat,other);
-            if (!pair.Chase()) throw new Exception("Cannot run together");
-            Point l=new Point(235,344),r=new Point(730,344);
+            Cat.Pair pair=null;
+            Point old=new Point(83,300),fresh=new Point(215,349);
             Directory.CreateDirectory("build/frames");
             using(var art=new Longhair())
             using(var second=new Longhair())
@@ -175,54 +172,78 @@ namespace SillCat
                 g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 var seen=new System.Collections.Generic.HashSet<Pose>();
-                bool hit=false;
+                bool ears=false,raised=false;
                 for(int i=0;i<25*Fps;i++)
                 {
-                    if (i==110)
+                    bool showPointer=false;
+                    Point cursor=Point.Empty;
+                    if(i==115)
                     {
-                        if (pair.Active) throw new Exception("Incomplete race");
-                        cat.Resize(area,1.62,445);
-                        cat.Offer(Pose.Eat);
+                        cat=new Cat(area,2.04,74);
+                        cat.ChangeCoat(Look.Ragdoll);
+                        cat.Resize(area,2.04,443);
                     }
-                    if (i==208) { cat.ChangeCoat(Look.Blue); cat.Offer(Pose.Wand); }
-                    if (i==342) { cat.ChangeCoat(Look.Ragdoll); cat.Offer(Pose.Box); }
-                    if (i==490)
+                    if(i>=115 && i<240)
                     {
-                        cat.Resize(area,1.14,364);
-                        other.Resize(area,1.14,633);
-                        cat.Face=-1;
-                        cat.ChangeCoat(Look.Ginger);
+                        double t=(i-115)*.069;
+                        cursor=new Point((int)(473+310*Math.Cos(t)),(int)(151+18*Math.Sin(t*1.45)));
+                        cat.Pointer(cursor,180,true);
+                        showPointer=true;
+                    }
+                    if(i==240)
+                    {
+                        cat=new Cat(area,1.91,81);
+                        cat.ChangeCoat(Look.Blue);
+                        cat.Resize(area,1.91,298);
+                    }
+                    if(i>=256 && i<311)
+                    {
+                        cursor=new Point((int)(699-1.6*Math.Min(27,i-256)),(int)(283-13*Math.Sin(.062*(i-256))));
+                        cat.Pointer(cursor,50,true);
+                        showPointer=true;
+                    }
+                    if(i==340)
+                    {
+                        cat=new Cat(area,1.66,67);
+                        cat.Resize(area,1.66,415);
+                        cat.SetSteps(new[]{old},true);
+                    }
+                    if(i==360) cat.SetSteps(new[]{fresh},true);
+                    if(i==455)
+                    {
+                        cat=new Cat(area,Scale,42);
+                        cat.Resize(area,Scale,170);
+                        other.Resize(area,Scale,170+286*Scale);
                         other.ChangeCoat(Look.Ragdoll);
-                        cat.SetSteps(new[]{l,r});
-                        other.SetSteps(new[]{l,r});
-                        cat.Memory.Remember(0,area,l.X,l.Y,true,true);
-                        other.Memory.Remember(0,area,r.X,r.Y,true,true);
-                        cat.ReturnHome();
-                        other.ReturnHome();
+                        cat.Playful=other.Playful=false;
+                        pair=new Cat.Pair(cat,other);
+                        if (!pair.Chase()) throw new Exception("Cannot start race");
                     }
-                    double beat=(i-208)*.112;
-                    var cursor=new Point((int)(cat.X+cat.Scale*(102+36*Math.Cos(beat))),
-                        (int)(Floor-cat.Scale*(95+15*Math.Sin(beat))));
-                    bool wand=i>=208 && i<342;
-                    bool both=i<110 || i>=490;
-                    if (wand) cat.Pointer(cursor,200,true);
-                    if (both) pair.Tick(1.0/Fps);
+                    if(pair!=null) pair.Tick(1.0/Fps);
                     else cat.Tick(1.0/Fps);
                     if (seen.Add(cat.PoseNow))
                         Console.WriteLine("{0} {1} ({2:0},{3:0})",i,cat.PoseNow,cat.X,cat.Y);
-                    hit |= wand && cat.Hits>0;
+                    ears |= cat.PoseNow==Pose.Gaze && cat.EarFrame(true)!=cat.EarFrame(false);
+                    raised |= cat.PoseNow==Pose.Trot && cat.TrailFrame>=27;
                     g.DrawImageUnscaled(bg,0,0);
-                    Caption(g,i<110?0:i<208?1:i<342?2:i<490?3:4);
-                    if (i>=490) { Folder(g,l.X,l.Y,80); Folder(g,r.X,r.Y,80); }
+                    Caption(g,i<115?0:i<240?1:i<340?2:i<455?3:4);
+                    if (i>=340 && i<455)
+                    {
+                        double k=Cat.Limit((i-344)/16.0,0,1);
+                        k=k*k*(3-2*k);
+                        int x=(int)(old.X+(fresh.X-old.X)*k),y=(int)(old.Y+(fresh.Y-old.Y)*k);
+                        Folder(g,x,y,73);
+                        cursor=new Point(x+11,y+32);
+                        showPointer=i<362;
+                    }
                     art.Draw(g,cat.X,cat.Y,cat);
-                    if (both) second.Draw(g,other.X,other.Y,other);
-                    if (wand) Cursor(g,cursor);
+                    if (pair!=null) second.Draw(g,other.X,other.Y,other);
+                    if (showPointer) Cursor(g,cursor);
                     b.Save("build/frames/"+i.ToString("0000")+".png",ImageFormat.Png);
                 }
-                foreach(Pose expected in new[]{Pose.Trot,Pose.Pivot,Pose.Eat,Pose.Wand,Pose.Box,Pose.Leap,Pose.Nap})
+                foreach(Pose expected in new[]{Pose.Walk,Pose.Gaze,Pose.Sniff,Pose.Glance,Pose.Trot,Pose.Pivot})
                     if (!seen.Contains(expected)) throw new Exception("Missing action "+expected);
-                if (!hit || !cat.Sleeping || !other.Sleeping || !cat.Perched || !other.Perched)
-                    throw new Exception("Story incomplete");
+                if (!ears || !raised || pair.Active) throw new Exception("Story incomplete");
             }
         }
     }

@@ -8,7 +8,7 @@ namespace SillCat
     internal enum Pose { Walk, Watch, Wash, Nap, Paw, Love, Gather, Leap, Land, Carry,
                          Aim, Groom, Stretch, Roll, Settle, Lie, Rise, Wake, Blink, Flinch,
                          Trot, Climb, Wiggle, Bow, Pivot, Listen, Swish, Uncurl, Sprawl, CurlBack,
-                         Yawn, Scratch, Bask, Gaze, Nuzzle, Eat, Wand, Box }
+                         Yawn, Scratch, Bask, Gaze, Nuzzle, Eat, Wand, Box, Trail, Sniff, Glance }
 
     // Physical desktop pixels, including negative coordinates on secondary displays.
     // (X, Y) is the point between the paws, independent of direction and art scale.
@@ -28,8 +28,6 @@ namespace SillCat
         // Both halves share the same paw anchor. The atlas stores the second half
         // right-facing so the longer side of the canvas always covers the tail.
         internal int DrawingFace { get { return PoseNow==Pose.Pivot && Progress>=.5 ? -Face : Face; } }
-        double tailPhase;
-        internal int TailFrame { get { return (int)(tailPhase*24); } }
         internal double Progress { get { return until>0 ? Limit(Age/until,0,1) : 0; } }
         internal bool Perched { get { return home.HasValue; } }
         internal bool Looking { get { return PoseNow==Pose.Aim; } }
@@ -49,6 +47,9 @@ namespace SillCat
         internal Cat(Rectangle area, double scale, int seed)
         {
             rng = new Random(seed);
+            gestures=new Random(seed^0x362718a);
+            nextFlick=2.1+gestures.NextDouble()*3;
+            tailPhase=gestures.NextDouble();
             Hour=10;
             Playful=true;
             Steps = new Point[0];
@@ -83,11 +84,12 @@ namespace SillCat
             home = target = null;
             floorAction=null;
             Steps = new Point[0];
+            scanned=false;
             if (Quiet) Set(Pose.Nap, 60);
             else Walk(X + area.Width * .23, null);
         }
 
-        internal void SetSteps(Point[] list)
+        internal void SetSteps(Point[] list,bool observe=false)
         {
             var filtered = new List<Point>();
             foreach (Point p in list)
@@ -96,7 +98,10 @@ namespace SillCat
                     p.Y < Area.Bottom - 22 * Scale && p.X >= Area.Left + 35 * Scale && p.X <= Area.Right - 35 * Scale)
                     filtered.Add(p);
             }
+            var previous=Steps;
             Steps = filtered.ToArray();
+            if (observe) ChangedSteps(previous);
+            else scanned=false;
             if (PoseNow == Pose.Carry) return;
             if (home.HasValue && !Exists(home)) { Drop(); return; }
             if (target.HasValue && !Exists(target))
@@ -290,7 +295,7 @@ namespace SillCat
             Quiet=false;
             floorAction=null;
             if ((Perched || OnWindow) && (action==Pose.Stretch || action==Pose.Roll ||
-                                          action==Pose.Sprawl || action==Pose.Pivot ||
+                                          action==Pose.Sprawl || action==Pose.Pivot || action==Pose.Glance || action==Pose.Sniff ||
                                           action==Pose.Eat || action==Pose.Wand || action==Pose.Box))
             {
                 floorAction=action;
@@ -304,7 +309,7 @@ namespace SillCat
                     Face=X<Area.Left+Area.Width*.5?1:-1;
                 Relax(action,action==Pose.Eat?3.65:action==Pose.Wand?10:5.6);
             }
-            else if (action==Pose.Pivot)
+            else if (action==Pose.Pivot || action==Pose.Sniff || action==Pose.Glance)
             {
                 if (Seated || Sleeping)
                 {
@@ -314,6 +319,7 @@ namespace SillCat
                     return;
                 }
                 target=null;
+                if (action!=Pose.Pivot) { Inspect(action,false); return; }
                 goal=Safe(X-Face*155*Scale);
                 Set(Pose.Pivot,.86);
             }
@@ -414,10 +420,17 @@ namespace SillCat
         {
             Age += dt; Clock += dt;
             if (Sleeping) RecordNap();
-            if (PoseNow==Pose.Watch || PoseNow==Pose.Listen || PoseNow==Pose.Gaze)
-                tailPhase=(tailPhase+dt*(.25+.05*Math.Sin(Clock*1.3)))%1;
+            AdvanceMotion(dt);
             switch (PoseNow)
             {
+                case Pose.Sniff:
+                case Pose.Glance:
+                    if (Age>=until)
+                    {
+                        if (resumeWalk) Walk(goal,null);
+                        else Explore();
+                    }
+                    return;
                 case Pose.Wand:
                     if (Age>=until) Set(Pose.Watch,1.2);
                     else Swing(dt);
@@ -449,7 +462,16 @@ namespace SillCat
                         VisitWindow();
                         return;
                     }
-                    double move = Math.Min(Math.Abs(goal - X), Scale * Speed * dt);
+                    double remaining=Math.Abs(goal-X);
+                    double speed=Scale*Speed;
+                    if (UsesSheets)
+                    {
+                        // Shift weight at the start and settle into the last step.
+                        double start=.38+.62*Limit(Age/.18,0,1);
+                        double end=.32+.68*Limit(remaining/(16*Scale),0,1);
+                        speed*=Math.Min(start,end);
+                    }
+                    double move=Math.Min(remaining,speed*dt);
                     X += Face * move;
                     Stride = (Stride + move / (Scale * 85)) % 1;
                     if (Math.Abs(goal - X) < .01)

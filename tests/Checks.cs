@@ -447,10 +447,11 @@ namespace SillCat
             Test(c.PoseNow==Pose.Walk && c.Face==-1 && c.X<x,"walk away in the new direction");
             c.Perform(Pose.Listen);
             Test(Until(c,Pose.Listen,30),"sit before listening");
+            int beforeListen=c.TailFrame;
             Run(c,48);
             int phase=c.TailFrame;
             c.Perform(Pose.Listen);
-            Test(phase>0 && c.TailFrame==phase && c.Age==0,"the ear clip does not restart the tail");
+            Test(phase!=beforeListen && c.TailFrame==phase && c.Age==0,"the ear clip does not restart the tail");
             c.Perform(Pose.Sprawl);
             Test(Until(c,Pose.Lie,5) && Until(c,Pose.Uncurl,40) && Until(c,Pose.Sprawl,60),
                 "lie down and uncurl before a side nap");
@@ -831,6 +832,186 @@ namespace SillCat
             Test(duo.CanMeet && !duo.CanChase && !duo.Chase(),"short runway permits greetings only");
         }
 
+        static Cat AtEase()
+        {
+            var c=new Cat(area,1,49);
+            c.Resize(area,1,550);
+            c.SetSteps(new[]{new Point(80,502)},true);
+            return c;
+        }
+        static void Attention()
+        {
+            var c=AtEase();
+            c.Pointer(new Point(685,615),80,true);
+            Test(c.PoseNow==Pose.Sniff && c.X==550,"pause by a gently approaching pointer");
+            Run(c,40);
+            double t=c.Progress;
+            c.ChangeCoat(Look.Blue);
+            Test(c.Progress==t && c.PoseNow==Pose.Sniff,"keep the sniff through a coat change");
+            Test(Until(c,Pose.Walk,115) && c.X==550,"finish sniffing where the walk paused");
+            Run(c,12);
+            double x=c.X;
+            c.Pointer(new Point((int)x+130,610),100,true);
+            Test(x>550 && !c.Inspecting,"resume the route without a second immediate inspection");
+            foreach(int speed in new[]{76,141})
+            {
+                c=AtEase();
+                for (int i=0;i<100 && !c.Inspecting;i++)
+                {
+                    c.Pointer(new Point(880-i*speed/30,624),speed,true);
+                    c.Tick(1.0/30);
+                }
+                Test(c.PoseNow==Pose.Sniff && !c.Chasing,"approach from outside the gaze range at speed "+speed);
+            }
+            c=AtEase();
+            for(int i=0;i<43 && !c.Inspecting;i++)
+            {
+                c.Pointer(new Point(288+i*5,610),150,true);
+                c.Tick(1.0/30);
+            }
+            Test(c.PoseNow==Pose.Glance && !c.Chasing,"approach from behind without an early chase");
+            c=AtEase();
+            c.Pointer(new Point(391,621),103,true);
+            Test(c.PoseNow==Pose.Glance && c.Face==1,"look back without reversing the walk");
+            Test(Until(c,Pose.Walk,151) && c.Face==1,"continue forward after looking behind");
+            c=AtEase();
+            c.Pointer(new Point(688,615),85,false);
+            Test(!c.Inspecting,"ignore a pointer over another app");
+            c.FollowEyes=false;
+            c.Pointer(new Point(688,615),85,true);
+            Test(!c.Inspecting,"pointer inspections respect gaze opt-out");
+            c=AtEase();
+            c.Playful=false;
+            c.Pointer(new Point(688,615),115,true);
+            Test(!c.Inspecting,"disabling play suppresses pointer inspections");
+            c.Perform(Pose.Sniff);
+            Test(c.PoseNow==Pose.Sniff,"manual inspection works in quiet play mode");
+            c=AtEase();
+            c.ChangeCoat(Look.Classic);
+            c.Perform(Pose.Glance);
+            c.Pointer(new Point(688,615),83,true);
+            Test(!c.Inspecting,"classic coat never calls an inspection clip");
+
+            Point front=new Point(708,600),behind=new Point(397,576);
+            c=new Cat(area,1,63);
+            c.SetSteps(new[]{front},true);
+            Test(!c.Inspecting,"first icon scan is silent");
+            c=AtEase();
+            c.SetSteps(new[]{new Point(86,509)},true);
+            Test(!c.Inspecting,"distant changes do not interrupt the walk");
+            c.SetSteps(new[]{front},true);
+            Test(c.PoseNow==Pose.Sniff,"respond to a newly nearby ledge");
+            c=AtEase();
+            c.SetSteps(new[]{behind},true);
+            Test(c.PoseNow==Pose.Glance,"turn the head toward a change behind the cat");
+            c=new Cat(area,1,63);
+            c.SetSteps(new[]{front},true);
+            c.SetSteps(new[]{new Point(710,607)},true);
+            Test(!c.Inspecting,"filter tiny shifts of an existing icon");
+            c=AtEase();
+            c.SetSteps(new[]{front,behind,new Point(345,526),new Point(860,510)},true);
+            Test(!c.Inspecting,"skip mass realignment");
+            c=AtEase(); c.Hour=23;
+            c.SetSteps(new[]{behind},true);
+            Test(!c.Inspecting,"ignore icon changes during quiet hours");
+            c=AtEase(); c.NoticesIcons=false;
+            c.SetSteps(new[]{front},true);
+            Test(!c.Inspecting,"independent switch silences icon changes");
+            c=AtEase(); c.Rest(true); Until(c,Pose.Nap);
+            c.Pointer(new Point(682,616),110,true);
+            c.SetSteps(new[]{front},true);
+            Test(c.Sleeping && c.Quiet,"neither pointer nor icon changes wake a resting cat");
+            c=AtEase(); c.Pin(); c.Resize(area,1,200); c.ReturnHome();
+            c.SetSteps(new[]{behind},true);
+            c.SetSteps(new[]{new Point(330,586)},true);
+            c.Pointer(new Point(334,610),75,true);
+            Test(c.Returning && !c.Inspecting,"a saved route takes priority");
+            c=AtEase();
+            var b=new Cat(area,1,33);
+            b.Resize(area,1,932);
+            var duo=new Cat.Pair(c,b);
+            duo.Chase();
+            c.SetSteps(new[]{behind},true);
+            c.Pointer(new Point(680,620),66,true);
+            Test(duo.Racing && !c.Inspecting,"inspections never commandeer a joint chase");
+
+            c=AtEase(); c.Playful=false;
+            int low=c.TrailFrame;
+            c.Pointer(new Point(707,594),215,true);
+            Run(c,5);
+            Test(c.EarFrame(true)>0 && c.EarFrame(false)==0,"near ear reacts before the far ear");
+            Run(c,8);
+            Test(c.EarFrame(false)>0 && c.TrailFrame>low,"second ear follows while tail lifts");
+            c.ChangeCoat(Look.Ragdoll);
+            Run(c,30);
+            Test(c.EarFrame(false)==0 && c.EarFrame(true)==0 && c.TrailFrame>=25,
+                "ear flick ends independently of alert tail");
+            c=AtEase(); c.Playful=false;
+            c.Pointer(new Point(392,594),218,true); Run(c,5);
+            Test(c.EarFrame(false)>0 && c.EarFrame(true)==0,"rear cue reverses ear order");
+            double start=c.X;
+            Run(c,5); double first=c.X-start;
+            Run(c,16); start=c.X; Run(c,5);
+            Test(first>0 && first<c.X-start,"ease into the first step");
+            bool planted=true;
+            for(int i=0;i<=240;i++)
+            {
+                c.Stride=i/240.0;
+                double phase=Longhair.Frame(c)/48.0;
+                double delta=c.Stride-phase;
+                delta-=Math.Round(delta);
+                planted &= Math.Abs(delta*85+Longhair.PawOffset(c))<.00001;
+            }
+            Test(planted,"subframe foot correction includes the loop seam");
+
+            c=new Cat(new Rectangle(-2100,0,2100,960),1.5,74);
+            c.Resize(c.Area,1.5,-1220);
+            c.Perform(Pose.Pivot);
+            Until(c,Pose.Walk,70);
+            c.Pointer(new Point(-1420,804),92,true);
+            Test(c.Face<0 && c.PoseNow==Pose.Sniff,"mirror the nose on a scaled negative-origin display");
+        }
+
+        static void EarArtwork()
+        {
+            int checkedTiles=0;
+            bool complete=true;
+            foreach (string look in new[]{"ginger","blue","ragdoll"})
+            foreach (Pose pose in new[]{Pose.Walk,Pose.Trot,Pose.Watch,Pose.Gaze})
+            using (var source=Assembly.GetExecutingAssembly().GetManifestResourceStream(
+                "SillCat."+look+"."+pose+"Ears.png"))
+            using (var b=new Bitmap(source))
+            {
+                int h=b.Height/Longhair.Count(pose),w=b.Width/8;
+                for(int row=0;row<Longhair.Count(pose);row++)
+                for(int col=0;col<8;col++)
+                {
+                    bool found=false;
+                    for(int y=1;y<h && !found;y+=3)
+                    for(int x=1;x<w;x+=3)
+                        if(b.GetPixel(col*w+x,row*h+y).A>96){ found=true; break; }
+                    complete &= found;
+                    ++checkedTiles;
+                }
+            }
+            Test(complete && checkedTiles==3576,"all 3576 ear tiles contain opaque artwork");
+            using (var art=new Longhair())
+            using (var a=new Bitmap(304,168))
+            using (var b=new Bitmap(304,168))
+            using (var ga=Graphics.FromImage(a))
+            using (var gb=Graphics.FromImage(b))
+            {
+                art.DrawFrame(ga,170,160,1,1,Pose.Gaze,22);
+                art.DrawFrame(gb,170,160,1,1,Pose.Gaze,22,false,Look.Ginger,0,7,3,0);
+                int changed=0;
+                bool isolated=true;
+                for(int y=0;y<a.Height;y++)
+                for(int x=0;x<a.Width;x++)
+                    if(a.GetPixel(x,y)!=b.GetPixel(x,y)){ ++changed; isolated &= y<65 && x>154; }
+                Test(changed>20 && isolated,"moving one ear leaves the body and paws still");
+            }
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
@@ -857,7 +1038,7 @@ namespace SillCat
                                 if (a>90) filled++;
                                 if (a>0 && a<255) softEdge=true;
                             }
-                        if (filled<=(pose==Pose.Swish?6:35))
+                        if (filled<=(pose==Pose.Swish || pose==Pose.Trail?6:35))
                             throw new Exception("Sparse frame "+look+" "+pose+" "+i+" "+filled);
                         bool grounded=false;
                         for(int x=0;x<image.Width;x++)
@@ -870,7 +1051,7 @@ namespace SillCat
                         n++;
                     }
                 }
-                Test(n==2649,"decode and draw all 2649 frames across three coats");
+                Test(n==3081,"decode and draw all 3081 frames across three coats");
                 Test(contact,"walk keeps paws on the baseline");
                 Test(turnContact,"a paw stays planted throughout each turn");
                 Test(softEdge,"indexed sheets retain translucent fur edges");
@@ -975,10 +1156,19 @@ namespace SillCat
                     var coats=Entry(menu,"外观","Appearance").DropDownItems;
                     Test(Entry(coats,"海豹双色布偶","Seal bicolor Ragdoll").Checked,"reload the Ragdoll coat");
                     var actions=Entry(menu,"小动作","Actions").DropDownItems;
+                    Entry(actions,"闻一闻","Sniff the air").PerformClick();
+                    Entry(actions,"回头看看","Look back").PerformClick();
                     Entry(actions,"听一听","Listen").PerformClick();
                     Entry(actions,"转个身","Turn around").PerformClick();
                     Entry(actions,"侧卧小睡","Nap on one side").PerformClick();
                     Test(!form.Visible,"new tray actions work in the hidden window");
+                    var controls=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
+                    Test(!Entry(controls,"留意图标变化","Notice icon changes").Enabled,"hide automatic icon reactions when climbing is off");
+                    Entry(menu,"把图标当台阶","Climb desktop icons").PerformClick();
+                    Entry(controls,"主动追逐和玩耍","Chase and play on its own").PerformClick();
+                    rebuild.Invoke(form,null);
+                    controls=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
+                    Entry(controls,"留意图标变化","Notice icon changes").PerformClick();
                     var friends=Entry(menu,"猫伙伴","Companion").DropDownItems;
                     Test(Entry(friends,"单猫模式","One cat").Checked,"upgrading starts with a single cat");
                     Entry(friends,"英短蓝猫","British Blue").PerformClick();
@@ -994,6 +1184,7 @@ namespace SillCat
                     var c=(Cat)typeof(PetWindow).GetField("buddy",flags).GetValue(form);
                     var a=(Cat)typeof(PetWindow).GetField("cat",flags).GetValue(form);
                     var pair=(Cat.Pair)typeof(PetWindow).GetField("pair",flags).GetValue(form);
+                    Test(!a.NoticesIcons && !c.NoticesIcons,"restore icon preferences for both cats");
                     Test(c.Appearance==Look.Blue && !a.FollowEyes && !c.DailyRhythm && !win.Visible,
                         "restore a second cat without showing the test windows");
                     rebuild.Invoke(form,null);
@@ -1131,6 +1322,8 @@ namespace SillCat
                 Friends();
                 Toys();
                 Footpaths();
+                Attention();
+                EarArtwork();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();
                 Console.WriteLine(passes+" checks passed");

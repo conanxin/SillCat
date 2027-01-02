@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.7.0.0")]
-[assembly: AssemblyFileVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyFileVersion("0.8.0.0")]
 
 namespace SillCat
 {
@@ -42,7 +42,7 @@ namespace SillCat
         Temper buddyTemper;
         Temper personality;
         double nextSave;
-        bool sampled, walkWindows, playful=true;
+        bool sampled, walkWindows, playful=true, noticeIcons=true;
         double nextFrameRead;
         Screen screen;
         Cat cat;
@@ -80,6 +80,7 @@ namespace SillCat
             cat.Display=DisplayIndex(screen);
             cat.Hour=DateTime.Now.Hour;
             cat.FollowEyes=gaze;
+            cat.NoticesIcons=noticeIcons;
             cat.DailyRhythm=rhythm;
             layer = new Layer(cat.Scale);
             ConfigureBuddy(companionLook);
@@ -143,6 +144,7 @@ namespace SillCat
                     if (line=="gaze=0") gaze=false;
                     if (line=="rhythm=0") rhythm=false;
                     if (line=="windows=1") walkWindows=true;
+                    if (line=="noticeIcons=0") noticeIcons=false;
                     if (line=="play=0") playful=false;
                     if (line=="coat=classic") coat=Look.Classic;
                     if (line=="coat=blue") coat=Look.Blue;
@@ -173,6 +175,7 @@ namespace SillCat
                     "buddyTemper="+buddyTemper,
                     "buddy="+(companionLook.HasValue?companionLook.Value.ToString().ToLowerInvariant():"off"),
                     "gaze="+(gaze?1:0),"rhythm="+(rhythm?1:0),
+                    "noticeIcons="+(noticeIcons?1:0),
                     "windows="+(walkWindows?1:0), "play="+(playful?1:0) });
             }
             catch (IOException) { }
@@ -223,6 +226,13 @@ namespace SillCat
                 }
                 Save();
             },playful);
+            Add(sub,T("留意图标变化","Notice icon changes"),delegate
+            {
+                noticeIcons=!noticeIcons;
+                cat.NoticesIcons=noticeIcons;
+                if (buddy!=null) buddy.NoticesIcons=noticeIcons;
+                Save();
+            },noticeIcons).Enabled=climbing && playful;
             MakeDailyMenu(sub);
             sub.Add(new ToolStripSeparator());
             Add(sub,T("沿窗口散步","Walk on windows"),delegate
@@ -307,6 +317,8 @@ namespace SillCat
                 Add(actions.DropDownItems,T("晒太阳","Bask in the sun"),delegate { Play(Pose.Bask); },false);
                 actions.DropDownItems.Add(new ToolStripSeparator());
                 Add(actions.DropDownItems,T("转个身","Turn around"),delegate { Play(Pose.Pivot); },false);
+                Add(actions.DropDownItems,T("闻一闻","Sniff the air"),delegate { Play(Pose.Sniff); },false);
+                Add(actions.DropDownItems,T("回头看看","Look back"),delegate { Play(Pose.Glance); },false);
                 Add(actions.DropDownItems,T("听一听","Listen"),delegate { Play(Pose.Listen); },false);
                 Add(actions.DropDownItems,T("侧卧小睡","Nap on one side"),delegate { Play(Pose.Sprawl); },false);
                 actions.DropDownItems.Add(new ToolStripSeparator());
@@ -423,8 +435,8 @@ namespace SillCat
                     {
                         if (climbing && request==generation)
                         {
-                            cat.SetSteps(icons);
-                            if (buddy!=null) buddy.SetSteps(icons);
+                            cat.SetSteps(icons,true);
+                            if (buddy!=null) buddy.SetSteps(icons,true);
                         }
                     });
                 }

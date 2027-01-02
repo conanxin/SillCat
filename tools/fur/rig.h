@@ -8,7 +8,8 @@ struct Rig {
     V paws[4]={{108,154,-13},{133,154,14},{213,154,-12},{231,154,14}};
     float yaw=1.17f,pitch=.12f,roll=0,blink=0,flick=0,tongue=0;
     float mouth=0,scratch=0,sun=0,lookX=0,lookY=0;
-    float sit=0,curl=0,twist=0,wave=0;
+    float sit=0,curl=0,twist=0,wave=0,sniff=0;
+    V joint[4];
 };
 Rig blend(Rig r,const Rig &b,float t){
     r.hip=mix(r.hip,b.hip,t);r.chest=mix(r.chest,b.chest,t);r.head=mix(r.head,b.head,t);
@@ -22,35 +23,49 @@ Rig blend(Rig r,const Rig &b,float t){
 }
 // A planted paw moves backwards at the exact speed of the surface. During
 // recovery its toes tuck in, then extend just ahead of the next touchdown.
+float stepPhase(float t,int i,float lead){
+    return fmodf(t+(i%2?0:.5f)+(i<2?lead:0),1.f);
+}
 Rig gait(float t,bool running,bool climbing){
     Rig r;
     float stance=climbing?.57f:running?.48f:.625f;
     float stride=climbing?103:running?128:85;
     float lead=running?.5f:climbing?.31f:.19f;
     for(int i=0;i<4;i++){
-        float phase=fmodf(t+(i%2?0:.5f)+(i<2?lead:0),1.f);
+        float phase=stepPhase(t,i,lead);
         float swing=sat((phase-stance)/(1-stance));
-        float recovery=ease(swing)-.075f*sinf(tau*swing);
-        float x=phase<=stance ? stride*(stance*.5f-phase) : stride*stance*(recovery-.5f);
-        float lift=(i<2?17.f:15.f)*sinf(pi*swing)*(1+.14f*sinf(tau*swing));
+        // Hermite recovery with the same velocity as the ground on both
+        // sides of the seam. Smooth the vertical toe velocity at contact.
+        float x=stride*(.5f*stance-phase+ease(swing));
+        float toe=sinf(pi*swing);
+        float lift=(i<2?17.f:15.f)*toe*toe*(1+.17f*sinf(tau*swing));
         r.paws[i].x=(i<2?123:222)+x+(i%2?0:-1);
         r.paws[i].y=154-lift*(running?1.58f:climbing?.79f:1);
         r.paws[i].z+=(i%2?1:-1)*lift*.23f;
+        // The scapula slides along the ribcage as the forelimb reaches.
+        // The pelvis rotates through a much smaller arc.
+        float reach=cosf(tau*(phase-.025f));
+        float weight=cosf(tau*(phase-stance*.46f));
+        r.joint[i]={(i<2?2.5f:5.f)*reach,(i<2?1.3f:2.6f)*weight-lift*.16f,
+                    (i%2?1.f:-1.f)*weight*1.8f};
     }
     float pulse=sinf(2*tau*t),sway=sinf(tau*t);
-    r.hip.y+=(running?5.4f:2.6f)*sinf(2*tau*(t+lead));
-    r.chest.y+=(running?5.5f:2.4f)*pulse;
-    r.hip.z+=3.5f*sway;r.chest.z-=2.5f*sway;
-    r.chest.x+=1.6f*cosf(tau*t);r.hip.x-=1.4f*cosf(tau*t);
-    r.head.y+=(running?3.1f:1.35f)*sinf(2*tau*t-.72f);
-    r.pitch+=.033f*pulse;r.yaw+=.045f*sway;
-    r.flick=1.4f*sinf(2*tau*t-1.7f);
+    float fore=cosf(2*tau*(t-.073f)),hind=cosf(2*tau*(t+lead-.06f));
+    r.hip.y+=(running?5.1f:3.3f)*hind;
+    r.chest.y+=(running?5.7f:3.f)*fore;
+    r.hip.z+=4.f*sinf(tau*(t+lead));r.chest.z+=3.2f*sway;
+    r.chest.x-=1.8f*sinf(2*tau*t-.42f);r.hip.x-=1.6f*sinf(2*tau*(t+lead));
+    r.head.y+=(running?3.2f:1.55f)*cosf(2*tau*t-1.52f);
+    r.head.x+=sinf(2*tau*t-1.8f)*1.28f;
+    r.pitch+=.038f*pulse;r.yaw+=.045f*sway;r.roll=.034f*sway;
     r.tailB.y+=8*sinf(tau*t-.5f);r.tailEnd.y+=11*sinf(tau*t-1.29f);
     r.tailEnd.x+=3*cosf(tau*t);r.tailEnd.z+=13*sway;
     if(running){
         r.chest.x+=5;r.head.y+=5;r.pitch-=.09f;
         r.tailA={93,56+4*sway,0};r.tailB={49,79+11*sway,10};
         r.tailEnd={24,53+13*sinf(tau*t-.74f),9*sway};
+    }else if(!climbing){
+        r.head.y+=5;r.yaw+=.09f;r.pitch-=.04f;
     }
     if(climbing){
         // The wall is the paw plane. The player turns this camera view upright.
@@ -150,6 +165,38 @@ Rig pose(const string &name,float t){
         r=blend(asleep(),onSide(0),ease(t));
         r.head.y-=11*sinf(pi*t);
         r.paws[3].y-=10*sinf(pi*t);
+        return r;
+    }
+    if(name=="Trail"){
+        // A family of tail silhouettes, from a trailing plume to a raised
+        // question mark. The player selects the lift independently of stride.
+        r.tailA={78-8*t,62-45*t,-4};
+        r.tailB={64-20*t,125-139*t,9*t};
+        r.tailEnd={22+12*t,118-76*t-13*sinf(pi*t),9*sinf(tau*t)};
+        return r;
+    }
+    if(name=="Sniff"){
+        float lean=ramp(.01f,.28f,t)*ramp(.99f,.76f,t);
+        float inhale=bump((t-.35f)*18)+.94f*bump((t-.59f)*18);
+        r.sniff=inhale;
+        r.head=r.head+V{7*lean+2*inhale,-7*lean-3*inhale,2*lean};
+        r.hip.x+=2*lean;r.chest.x+=5*lean;r.chest.y-=3*lean+inhale;
+        r.pitch-=.29f*lean+.05f*inhale;r.yaw+=.12f*lean;
+        r.flick=7*bump((t-.16f)*17);r.blink=.85f*bump((t-.73f)*15);
+        r.tailB.y-=44*lean;r.tailEnd.y-=64*lean+5*wave;
+        return r;
+    }
+    if(name=="Glance"){
+        float turn=ramp(.03f,.39f,t)*ramp(.96f,.64f,t);
+        float follow=ramp(.12f,.46f,t)*ramp(.99f,.68f,t);
+        r.yaw-=2.17f*turn;r.roll=.14f*turn;r.pitch-=.18f*turn;
+        r.head=r.head+V{-31*turn-9*follow,-10*follow,23*turn};
+        r.chest.x-=6*follow;r.chest.z+=9*turn;r.hip.z-=3*turn;
+        r.twist=-.16f*follow;r.lookX=-.32f*turn;
+        r.blink=.77f*bump((t-.73f)*21);
+        r.flick=11*bump((t-.1f)*20)+5*bump((t-.49f)*19);
+        r.tailB.y-=34*follow;r.tailEnd.y-=58*follow+8*sinf(tau*t);
+        r.tailEnd.x+=9*follow;
         return r;
     }
     if(name=="Swish"){

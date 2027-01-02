@@ -1,8 +1,16 @@
-SillCat 0.7.0  |  窗台猫
+SillCat 0.8.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
 先从通知区域退出旧版，再解压并双击 SillCat.exe。旧设置和小窝会保留。
 按 Win+D 看桌面。右键猫或通知区域的小猫图标可以打开菜单。
+
+闻一闻，回头看看
+  等猫在地面散步，从鼻尖前方或尾巴后面慢慢移近指针。
+  也可直接选“小动作 → 闻一闻”或“回头看看”。
+  挪动附近的文件夹，下一次刷新时猫可能会转头。刷新间隔约 7 秒。
+  可在“玩耍与窗口”里关闭“留意图标变化”，仍能保留图标攀爬。
+  自动反应需要开启“主动追逐和玩耍”。指针互动还需要开启
+  “目光跟随鼠标”、关闭“鼠标穿透”。回窝、跳跃和睡觉时不会打断它。
 
 给猫找个伴
   右键选“猫伙伴 → 英短蓝猫”，再选“猫伙伴 → 互相追逐”。
@@ -63,6 +71,9 @@ Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the 
 Right-click the cat or tray icon. Under Appearance, try Ginger longhair, British Blue
 or Seal bicolor Ragdoll. Choose Actions > Listen, Turn around or Nap on one side.
 You can switch between these three coats without waking the cat.
+Try Actions > Sniff the air or Look back. While the cat walks freely, move slowly
+toward its nose or behind its tail. To keep ledges without reactions to moved
+icons, turn off Play and windows > Notice icon changes.
 Choose Companion > British Blue, then Chase each other, Touch noses or Bask together.
 Companion personality and Companion home are saved separately. Select Make this spot
 home for each cat after dragging them to separate folders.

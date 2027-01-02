@@ -8,14 +8,18 @@ enum class Breed {Ginger,Blue,Ragdoll};
 struct Groom {
     Canvas &canvas;
     Breed breed=Breed::Ginger;
-    float sweep=0,otherEar=0,mouth=0,sun=0,lookX=0,lookY=0;
+    float sweep=0,otherEar=0,mouth=0,sun=0,lookX=0,lookY=0,sniff=0;
+    bool separateEars=false;
     // Soft window light from upper left. Keep a warm bounce on the underside.
     V light(V n,V color,float ambient){
         n=canvas.view(n);
         float c=n.dot({-.34f,-.72f,.60f});
-        float energy=.76f+.315f*c+.062f*max(0.f,1-abs(n.z));
+        float energy=.715f+.357f*c+.063f*max(0.f,1-abs(n.z));
+        // A cool fill on the shadow side keeps the dark coats readable.
+        float fill=sat(.55f*n.x+.58f*n.z-.24f*n.y);
         V rim=V{28,22,15}*sq(sat(.85f-n.z))*sat(-n.y);
-        V base=color*(energy*ambient)+rim;
+        V base=color*(energy*ambient)+rim+V{9,12,17}*fill;
+        if(blue())base=base+V{6,9,13}*sat(n.z);
         if(sun>0){
             float beam=sun*sat(.16f+.88f*n.dot({.61f,-.75f,.24f}));
             base=base+V{57,33,4}*beam+V{13,3,-13}*sun;
@@ -35,7 +39,7 @@ struct Groom {
         float y=u.y, edge=tuft*.05f;
         if(blue()){
             h.length*=kind==Coat::Tail?.42f:kind==Coat::Head?.72f:.43f;
-            h.color=mix(V{91,107,129},V{146,161,174},sat(.27f+.36f*y+.16f*tuft));
+            h.color=mix(V{76,92,112},V{153,167,182},sat(.32f+.33f*y+.072f*tuft));
             if(kind==Coat::Belly || kind==Coat::Chest)h.color=h.color+V{12,12,12};
             if(kind==Coat::Muzzle || kind==Coat::Chin)h.color=h.color+V{34,32,26};
             if(kind==Coat::Tail)h.color=h.color*(1-.23f*ramp(.63f,1,u.x));
@@ -75,14 +79,19 @@ struct Groom {
             case Coat::Back:
             case Coat::Flank:{
                 float x=p.x+(kind==Coat::Flank?-36.f:0);
-                float g=sin(.17f*x+.88f*sin(p.y*.09f+x*.084f)+j);
-                float band=ramp(.49f,.97f,g)*ramp(.57f,-.26f,u.y);
-                base=mix(base,cinnamon,band*.72f);
+                float line=.183f*x+.99f*sinf(p.y*.071f+x*.084f)+.5f*j;
+                float g=sinf(line+.52f*u.y+.28f*sinf(x*.26f));
+                float band=(.72f*ramp(.38f,.98f,g)+.33f*ramp(.77f,1.f,cosf(2*line+.51f)))
+                          *ramp(.78f,-.21f,u.y);
+                dir.y+=.46f*abs(u.z);
+                base=mix(base,cinnamon,band*.85f);
                 base=mix(base,cream,ramp(.08f,.96f,u.y+j*.15f)*.86f);
-                length*=.8f+.34f*u.y+.17f*abs(u.z);
+                length*=.77f+.39f*u.y+.25f*abs(u.z);
                 break;
             }
             case Coat::Chest:
+                length*=1.04f+.32f*ramp(-.3f,1.f,u.y);
+                dir.x+=.19f*u.x;
                 base=mix(base,cream,ramp(-.45f,.7f,u.x+u.y*.48f+.2f*j));
                 break;
             case Coat::Leg:
@@ -115,24 +124,32 @@ struct Groom {
         // Separate guard hairs catch the rim. Short fibers fill the undercoat.
         float variation=rng.noise(), bright=rng.noise(), fine=rng.next();
         float L=length*(.91f+.25f*variation+.20f*tuft);
-        if(fine<.085f)L*=1.46f;
+        bool guard=fine<.068f;
+        if(guard)L*=1.48f;
+        // Tighten nearby fibres into locks, and let their finer ends fan out.
+        float lock=sat((length-2)*.19f);
+        dir.x+=lock*tuft*.16f;
+        dir.z-=lock*tuft*.08f;
         // Longer guard hairs trail the body more than the dense undercoat.
         if(sweep>0 && L>5){
             float lag=sweep*sat((L-5)*.095f);
             dir.x-=lag;dir.y-=lag*(.45f+.35f*tuft);
             if(fine<.085f)color=color+V{14,11,8}*sat(normal.z+.45f);
         }
-        V axis=(dir+normal*.54f+rng.jitter()*.132f).unit();
+        V axis=(dir+normal*(.52f+.06f*tuft)+rng.jitter()*(guard?.18f:.1f)).unit();
         V end=p+axis*L;
         end.y+=.0065f*L*L;
         if(end.y>floorY-.28f)end.y=floorY-.28f;
         V root=p-normal*.36f;
         V bend=mix(root,end,.44f)+normal*(.095f*L);
         bend.y=min(bend.y,floorY-.3f);
-        color=color*(1+.154f*bright+.036f*tuft);
+        float glint=sq(sat(.93f-abs(axis.dot({-.36f,-.58f,.73f}))));
+        float edge=sat(1-canvas.view(normal).z);
+        color=color*(.99f+.135f*bright+.059f*tuft);
+        color=color+V{1,.96f,.90f}*((guard?31.f:9.f)*glint*(.23f+edge));
         float thick=fine<.10f?.35f:.62f;
-        canvas.stroke(root,bend,thick,color*.92f,.9f);
-        canvas.stroke(bend,end,thick*.91f,color*1.045f,.32f);
+        canvas.stroke(root,bend,thick,color*.85f,.9f);
+        canvas.stroke(bend,end,thick*.91f,color*1.069f,.32f);
     }
 
     // Uniform sphere directions stay fixed for every frame. A single call paints an
@@ -149,11 +166,16 @@ struct Groom {
             // A separate RNG for each follicle prevents flicker when a surface turns.
             rng.state=(unsigned(id)*14233+unsigned(i)*2654435761u)|1u;
             if(canvas.view(n).z<-.56f||p.y>floorY)continue;
-            float tuft=sinf(14*u.z+4*u.y+2*sinf(5*u.x))+.54f*sinf(17*u.y-8*u.x);
+            float tuft=sinf(17*u.z+6*u.y+2*sinf(7*u.x))+.47f*sinf(24*u.y-13*u.x+u.z*6);
             Hair h=paint(coat,u,local,color,length,comb,tuft);
             h=coatPattern(coat,u,local,h,tuft,id);
             V dir=axes(h.flow)+V{tuft*.12f,tuft*.07f,tuft*.12f};
-            V tint=light(n,h.color,ambient);
+            // Soft contact darkening under the jaw, at the leg roots and under the belly.
+            float shade=1;
+            if(coat==Coat::Belly)shade-=.16f*ramp(-.2f,.7f,u.y);
+            if(coat==Coat::Chest)shade-=.12f*ramp(.12f,-.73f,u.y);
+            if(id>=60 && coat!=Coat::Sock)shade-=.17f*ramp(.65f,-.8f,u.x);
+            V tint=light(n,h.color,ambient*shade);
             // The short underlayer prevents pinholes through sparsely covered edges.
             canvas.stroke(p-n*.34f,p,.89f,tint*.87f,1);
             if(length>0)hair(p,n,dir,tint,h.length,tuft,rng);
@@ -186,12 +208,13 @@ struct Groom {
     void ear(V center,Basis face,int side,float flick){
         V base=center+face({side*13.f,-12,-3});
         V edge=face({side*9.4f,-.5f,-5.9f});
-        V peak=center+face({side*((blue()?18.4f:20.2f)+flick),(blue()?-27.f:-32.f)+abs(flick)*.64f,-8});
+        V peak=center+face({side*((blue()?18.7f:20.f)+flick*.86f),
+            (blue()?-28.f:-31.f)+abs(flick)*.71f,-8-abs(flick)*.75f});
         Random points{uint32_t(9230+side)};
         for(int i=0;i<3400;i++){
             float u=points.noise(),t=1-sqrtf(points.next());
             float fold=1-sq(u);
-            V p=mix(base+edge*u,peak,t);
+            V p=mix(base+edge*u,peak,t)+face({side*u*1.38f*sinf(pi*t),.6f*t,-1.7f*sinf(pi*t)});
             p=p+face({0,1,-2.4f*fold})*(1-t);
             float inner=ramp(.88f,.68f,abs(u))*ramp(.90f,.68f,t);
             V earColor=breed==Breed::Ginger?ginger:mask();
@@ -211,7 +234,7 @@ struct Groom {
     void head(V c,float yaw,float pitch,float roll,float blink,float flick,float lick){
         Basis f=Basis::turn(yaw,pitch,roll);
         auto pos=[&](float x,float y,float z){return c+f({x,y,z});};
-        for(int i:{-1,1})ear(c,f,i,i<0?flick:-.4f*flick+otherEar);
+        if(!separateEars)for(int i:{-1,1})ear(c,f,i,i<0?flick:-.4f*flick+otherEar);
         volume(41,c,{blue()?24.8f:22.f,blue()?21.8f:20.f,20.8f},f,Coat::Head,ginger,4.2f,{},1.05f);
         volume(42,pos(0,13+mouth*12,19-mouth),{9,5.5,7},f,Coat::Chin,ivory,1.9f,{0,1,-.3f});
         volume(43,pos(0,3,19),{5.8f,7,6.5f},f,Coat::Plain,{236,167,96},1.3f,{0,-1,-.2f});
@@ -229,17 +252,20 @@ struct Groom {
             for(int x=-29;x<=29;x++){
                 float u=x/29.f;
                 float radius=max(0.f,1-u*u);
-                float h=(blue()?4.16f:3.62f)*open*powf(radius,.69f);
+                float h=(blue()?4.f:3.42f)*open*powf(radius,.73f);
                 float y0=1.4f*radius-.88f*u*v;
                 V line=eye+sideAxis*(u*5.25f)+f.y*y0+front*(1.05f+1.25f*radius);
                 for(float y=-h-1.15f;y<h+.66f;y+=.20f){
                     V color={45,23,13};
                     if(y>=-h && y<=h){
-                        float value=sat(.36f+.14f*y);
+                        float value=sat(.49f+.155f*y);
                         color=mix(V{81,93,46},V{178,190,106},value);
                         if(blue())color=mix(V{145,68,13},V{255,194,56},value);
                         if(rag())color=mix(V{22,75,139},V{98,204,255},value);
-                        if(sq((u-.04f-lookX)/.41f)+sq((y-lookY)/4.1f)<1)color={21,23,16};
+                        float pupil=sq((u-.04f-lookX)/.355f)+sq((y-lookY)/4.35f);
+                        color=color*(.83f+.16f*radius+.06f*cosf(atan2f(y,5*u)*27));
+                        color=mix(V{16,17,14},color,ramp(.89f,1.18f,pupil));
+                        if(sq(u-.28f)+sq((y-1.32f)/4.f)<.009f)color=color+V{68,65,54};
                         if(sq(u+.26f-lookX*.45f)+sq((y+1.9f-.4f*lookY)/4.f)<.047f)color=ivory;
                     }
                     V pt=line+f.y*y;
@@ -259,11 +285,13 @@ struct Groom {
         for(float v:{-1.f,1.f}){
             canvas.curve(pos(0,11.5f,27.7f),pos(v*2,13.6f,27),pos(v*6,14,25),pos(v*9,12,24),1.22f,umber);
             for(int i=0;i<5;i++){
-                float y=5+i*1.74f;
+                float y=5+i*1.68f;
                 V root=pos(v*(6.5f+i%2*2),y,28-i*.22f);
                 canvas.stroke(root,root+f.x*.37f,.8f,{124,78,53});
-                canvas.curve(root,pos(16*v,y-1,33),pos(25*v,y-8+i*2,36),
-                             pos(v*(34-i),y-7+i*5,37-i*1.9f),.54f,ivory);
+                canvas.curve(root,pos(16*v,y-1,33),pos(25*v,y-8+i*2,36+sniff*5),
+                             pos(v*(35-i),y-7+i*5-sniff*4,35-i*1.9f+sniff*2),.52f,ivory);
+                if(i<2)canvas.curve(pos(v*11,-10,16),pos(v*13,-14,19),
+                    pos(v*(19+i*3),-20,24),pos(v*(24+i*4),-21-i*4,27),.38f,ivory*.94f);
             }
         }
         if(mouth>.02f){

@@ -1,21 +1,39 @@
 # SillCat · 窗台猫
 
-一只长毛橘猫沿着任务栏散步，踩着你摆好的文件夹跳回窝里。给它找个伙伴，就能看到两只猫一前一后跑过桌面，转身时换一只领跑。
+橘猫沿着任务栏走。把鼠标慢慢挪到它鼻尖前，它会停下闻一闻。把身后的文件夹挪近一点，它也许会回头看一眼，再沿着原来的路走下去。
 
 [**下载 Windows 免安装包**](https://github.com/conanxin/SillCat/releases/latest/download/SillCat-Windows.zip) · [版本记录与校验值](https://github.com/conanxin/SillCat/releases) · [设计与实现](docs/design.md) · [English](#english)
 
-![橘猫和蓝猫轮流领跑，吃鱼干、扑羽毛、钻纸箱，最后两只猫分别跳回自己的小窝](docs/sillcat.gif)
+![橘猫散步，布偶转动耳朵，蓝猫闻指针，橘猫回头看新位置的文件夹，最后两只猫一起小跑](docs/sillcat.gif)
 
-[看 25 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.7.0/SillCat-v0.7.0.mp4) · [碰鼻子与晒太阳](https://github.com/conanxin/SillCat/releases/download/v0.6.0/SillCat-v0.6.0.mp4) · [转身与侧卧](https://github.com/conanxin/SillCat/releases/download/v0.5.0/SillCat-v0.5.0.mp4) · [窗沿散步](https://github.com/conanxin/SillCat/releases/download/v0.4.0/SillCat-v0.4.0.mp4)
+[看 25 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.8.0/SillCat-v0.8.0.mp4) · [玩具和小窝](https://github.com/conanxin/SillCat/releases/download/v0.7.0/SillCat-v0.7.0.mp4) · [碰鼻子与晒太阳](https://github.com/conanxin/SillCat/releases/download/v0.6.0/SillCat-v0.6.0.mp4) · [转身与侧卧](https://github.com/conanxin/SillCat/releases/download/v0.5.0/SillCat-v0.5.0.mp4) · [窗沿散步](https://github.com/conanxin/SillCat/releases/download/v0.4.0/SillCat-v0.4.0.mp4)
 
 演示使用程序的实际动作和绘图代码，桌面、指针与字幕单独绘制。
 
-## 0.7.0 · 各有各的小窝
+## 0.8.0 · 闻一闻，回头看看
 
-1. 初次使用时，解压后双击 `SillCat.exe`，按 **Win + D** 看桌面。更新时先从通知区域退出旧版。原来的设置和主猫的小窝会保留。
-2. 右键猫或通知区域图标，选 **猫伙伴 → 英短蓝猫**，再选 **猫伙伴 → 互相追逐**。两只猫跑到另一端，转个身再跑回来。拖走一只就能结束追逐。
-3. 把两只猫分别拖到两个相隔较远的文件夹上，等它们站稳。在 **小窝与作息** 和 **猫伙伴 → 伙伴的小窝** 里分别选择 **把这里设为小窝**。下次试试各自的 **回窝打盹**。
-4. 在 **猫伙伴 → 伙伴的性格** 中选好奇、慢热或慵懒。切回 **单猫模式** 后再请回伙伴，即使换了毛色，它仍记得小窝、作息、熟悉度和常玩的玩具。
+首次使用时，解压后双击 `SillCat.exe`，按 **Win + D** 看桌面。升级前从通知区域退出旧版。原有设置与两只猫的习惯都会保留。
+
+等一只写实猫在地面自由散步，试试下面几种互动。
+
+| 你做什么 | 留意猫的动作 |
+| --- | --- |
+| 在鼻尖前方一点，水平慢慢靠近 | 它会探头轻嗅两次，停一停再继续走 |
+| 从尾巴一侧缓慢靠近 | 先回头看，身体还朝着原来的方向 |
+| 在猫上方来回移动指针 | 它的目光会跟着你，两只耳朵先后转动 |
+| 改变附近一个文件夹的位置 | 下一次图标刷新时，它可能停下来看看。刷新通常间隔约 7 秒 |
+
+想马上看到动作，右键猫或托盘图标，选 **小动作 → 闻一闻** 或 **回头看看**。自动反应会给回窝、跳跃、睡觉和双猫追逐让路。同一只猫两次主动停下观察至少间隔 7 秒。
+
+在 **玩耍与窗口** 中可单独关闭 **留意图标变化**。这项功能默认开启，沿用现有的桌面图标位置读取，需同时开启 **把图标当台阶** 和 **主动追逐和玩耍**。启用昼夜作息时，夜间不会因图标变化停下。指针触发的新动作还需开启 **目光跟随鼠标** 并关闭 **鼠标穿透**。
+
+橘猫、英短蓝猫和布偶猫都重新绘制了毛发。散步时留意肩胛和髋部交替起伏，跑动时尾巴慢慢扬起。动作取决于移动距离和当下的反应，两只猫不会总在同一刻甩尾巴。
+
+## 各有各的小窝
+
+1. 右键猫或通知区域图标，选 **猫伙伴 → 英短蓝猫**，再选 **猫伙伴 → 互相追逐**。两只猫跑到另一端，转个身再跑回来。拖走一只就能结束追逐。
+2. 把两只猫分别拖到两个相隔较远的文件夹上，等它们站稳。在 **小窝与作息** 和 **猫伙伴 → 伙伴的小窝** 里分别选择 **把这里设为小窝**。下次试试各自的 **回窝打盹**。
+3. 在 **猫伙伴 → 伙伴的性格** 中选好奇、慢热或慵懒。切回 **单猫模式** 后再请回伙伴，即使换了毛色，它仍记得小窝、作息、熟悉度和常玩的玩具。
 
 两只猫照常可以碰鼻子、一起晒太阳。平时会转身让路、避开伙伴占着的图标。回窝路上遇到伙伴挡路，空间够大时会跳过去。手动拖动、空中交会或进出窗口仍可能短暂重叠。窗沿散步由主猫使用。
 
@@ -120,13 +138,13 @@
 - 默认从主显示器开始。猫以工作区下沿为地面。任务栏在侧边、顶部或自动隐藏时，猫仍沿工作区底边活动。
 - 攀爬图标时只请求资源管理器桌面图标的屏幕矩形，不读取文件内容、名称或路径，不移动桌面文件。桌面图标不可见、外壳不兼容或布局读取失败时，会跳过图标。
 - 开启窗口散步后，额外检查当前屏幕前方的普通窗口边界和可见状态。不读取标题、进程名与窗口内容，不移动窗口，也不存储窗口位置。无边框应用、浮动工具条和第三方桌面可能无法识别。
-- 外观、伙伴选择、目光、作息开关、性格、大小、玩耍、图标、窗口、置顶和穿透设置保存在 `%LOCALAPPDATA%\SillCat\settings.txt`。同目录的 `habits.txt` 和 `companion-habits.txt` 分别保存主猫和伙伴的记录，只存相对位置、显示器序号、落脚类型和有限的分数，不保存文件名、鼠标轨迹、时间戳或截图。无联网、遥测和开机启动项。退出后删除程序即可移除，设置目录可一并删除。
+- 外观、伙伴选择、目光、图标反应、作息开关、性格、大小、玩耍、图标、窗口、置顶和穿透设置保存在 `%LOCALAPPDATA%\SillCat\settings.txt`。同目录的 `habits.txt` 和 `companion-habits.txt` 分别保存主猫和伙伴的记录，只存相对位置、显示器序号、落脚类型和有限的分数，不保存文件名、鼠标轨迹、时间戳或截图。无联网、遥测和开机启动项。退出后删除程序即可移除，设置目录可一并删除。
 - 两只猫在同一块屏幕上。用菜单切换屏幕时一起移动。松手跨屏时先落回新屏幕的地面，下一轮再获取图标。桌面布局刷新约需 7 秒。小窝按显示器序号区分，重新接线后若屏幕顺序发生变化，可能需要重新指定。
 - 隐藏应用或检测到前台程序完整覆盖工作区时，暂停动画。第三方桌面、全屏应用和混合 DPI 环境的表现可能不同。
 
 ## 从源码构建
 
-在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 2,649 帧毛发动画](tools/fur/README.md)时需要 C++ 工具。
+在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 3,081 帧主体及尾巴动画和耳部图层](tools/fur/README.md)时需要 C++ 工具。
 
 ```powershell
 .\build.ps1 -Test -Package
@@ -144,6 +162,8 @@ SillCat is a tiny, offline Windows desktop companion. Your icon layout determine
 
 [Download the portable ZIP](https://github.com/conanxin/SillCat/releases/latest/download/SillCat-Windows.zip), extract it, and run **SillCat.exe** on Windows 10 or 11 with .NET Framework 4.8+. Press **Win + D** if a window is in the way. Arrange a couple of folders like steps above the taskbar. After a few seconds, choose **Go exploring** from the tray menu or drag the cat to a folder. Move the pointer near its face or click to pet it.
 
+**New in 0.8.0.** While a rendered cat is out for a casual walk, move your pointer slowly toward its nose or approach from behind at head height. It can pause to sniff or look back, then resume its route. Try **Actions → Sniff the air** and **Look back**. Moving a nearby desktop icon may catch its attention at the next layout refresh. Turn off **Play and windows → Notice icon changes** to keep icon climbing without these reactions. The feature reuses icon positions already read by the app.
+
 **Add a companion.** Right-click a cat or the tray icon and choose **Companion → British Blue**. Choose **Chase each other** to watch the leader change on the way back. Try **Touch noses** or **Bask together**. Both cats need a rendered coat and enough space. The cats take turns on the ground and avoid occupied icons. Dragging, jumps and window visits can still put them briefly on top of each other.
 
 **Separate beds.** Drag each cat to a different folder and use **Make this spot home** under **Home and habits** for the main cat or **Companion → Companion home** for the second. Set **Companion personality** independently. **One cat** hides the companion and keeps its habits, even after restarting or picking another coat. Only the main cat walks on windows.
@@ -160,7 +180,7 @@ Choose **Personality → Curious, Shy or Sleepy**. A shy cat may flinch at a qui
 
 Let it sleep somewhere for eight visible seconds or choose **Home and habits → Make this spot home**. Move it away, then try **Nap at home**. It finds a route across the current icons or sleeps on the floor below a missing ledge. **Stay asleep** keeps it where it is until you wake it. Your play and sleep requests influence six local four-hour periods. **Forget all homes and habits** clears both cats’ homes, preferences and familiarity on all displays.
 
-Under **Appearance**, pick the default Ginger longhair, British Blue, Seal bicolor Ragdoll or Classic illustration. Each of the three rendered coats has 883 frames. Switch between them mid-stride or mid-nap without restarting the animation. Quit an older copy before launching this version.
+Under **Appearance**, pick the default Ginger longhair, British Blue, Seal bicolor Ragdoll or Classic illustration. Each of the three rendered coats has 1,027 body and tail frames plus independent ear layers. Switch between them mid-stride or mid-nap without restarting the animation. Quit an older copy before launching this version.
 
 Try **Actions → Turn around**, **Listen** or **Nap on one side** with a rendered coat. The ears twitch in turn while the tail keeps its own rhythm. The cat comes down from a ledge to turn or sprawl. A side nap lasts about 16 seconds. Choose **Go exploring** to wake the cat, or **Stay asleep** to let it rest longer.
 

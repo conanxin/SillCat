@@ -14,7 +14,7 @@ void leg(Groom &g,const Rig &r,int i){
     int id=60+i*9;
     float u=r.twist;
     V down={0,cosf(u),sinf(u)},across={0,-sinf(u),cosf(u)};
-    V hip=(rear?r.hip:r.chest)+across*(side*13.f);
+    V hip=(rear?r.hip:r.chest)+across*(side*13.f)+r.joint[i];
     V foot=r.paws[i];
     V d=foot-hip;
     float gap=d.dot(down);
@@ -46,9 +46,14 @@ void leg(Groom &g,const Rig &r,int i){
             {3.6f,4.6f,2.3f},basis,Coat::Sock,ivory,1.05f,{1,0,0},lum,590);
     }
 }
-void render(Canvas &can,const string &name,float t,Breed breed){
+bool tracksEars(const string &name){
+    return name=="Walk" || name=="Trot" || name=="Watch" || name=="Gaze";
+}
+void render(Canvas &can,const string &name,float t,Breed breed,bool proof=false){
     Rig r=pose(name,t);
     Groom g{can,breed};
+    g.separateEars=!proof && tracksEars(name);
+    g.sniff=r.sniff;
     g.lookX=r.lookX;g.lookY=r.lookY;g.sun=r.sun;g.mouth=r.mouth;
     if(name=="Yawn")g.otherEar=10*r.mouth;
     if(name=="Pivot"){
@@ -56,7 +61,8 @@ void render(Canvas &can,const string &name,float t,Breed breed){
         can.reverse=t>.5f;
     }
     if(name=="Listen")g.otherEar=12*bump((t-.49f)*17)+6*bump((t-.83f)*22);
-    if(name=="Swish"){
+    if(name=="Glance")g.otherEar=6*bump((t-.24f)*14);
+    if(name=="Swish" || name=="Trail"){
         g.tail(r.hip-ex*13-ey*12,r.tailA,r.tailB,r.tailEnd);
         return;
     }
@@ -85,25 +91,92 @@ void render(Canvas &can,const string &name,float t,Breed breed){
     g.volume(5,shoulder+body.x*3,{21,28,21},body,Coat::Chest,
         {224,141,64},10,{-.18f,.92f,0},.98f,26000);
     for(int i=0;i<4;i++)leg(g,r,i);
-    if(name!="Watch" && name!="Listen" && name!="Gaze")g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
+    if(name!="Watch" && name!="Listen" && name!="Gaze" && (proof || (name!="Walk" && name!="Trot")))g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
     g.head(r.head,r.yaw,r.pitch,r.roll,r.blink,r.flick,r.tongue);
 }
 struct Clip { string name;int frames;bool loop; };
 const vector<Clip> clips={
-    {"Walk",32,true},{"Watch",24,true},{"Wash",24,false},{"Groom",24,false},
+    {"Walk",48,true},{"Watch",24,true},{"Wash",24,false},{"Groom",24,false},
     {"Nap",16,true},{"Paw",16,false},{"Love",16,false},{"Aim",8,false},
     {"Gather",6,false},{"Leap",16,false},{"Land",6,false},{"Carry",12,true},
     {"Stretch",32,false},{"Roll",40,false},{"Settle",8,false},{"Lie",10,false},
     {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false},
     {"Blink",20,false},{"Flinch",16,false},
-    {"Trot",20,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false},
+    {"Trot",32,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false},
     {"Pivot",24,false},{"Uncurl",16,false},{"Sprawl",24,true},
     {"Listen",24,false},{"Swish",24,true},
     {"Gaze",45,false},{"Yawn",32,false},{"Scratch",40,false},
     {"Bask",40,false},{"Nuzzle",32,false},
-    {"Eat",48,false},{"Wand",32,false},{"Box",64,false}
+    {"Eat",48,false},{"Wand",32,false},{"Box",64,false},
+    {"Trail",40,false},{"Sniff",36,false},{"Glance",40,false}
 };
+// A row matches one body frame. Four angles per ear, mirror in the
+// player with the whole cat. Use the exact pose of the head in each row.
+void ears(const Clip &c,const string &out,Breed breed){
+    constexpr int w=88,h=76;
+    bool moving=c.name=="Walk" || c.name=="Trot";
+    int x=moving?205:157,y=moving?5:0;
+    Bytes image(w*8*h*c.frames*4);
+    #pragma omp parallel for schedule(dynamic)
+    for(int i=0;i<c.frames;i++){
+        Rig r=pose(c.name,float(i)/(c.frames-(c.loop?0:1)));
+        if(breed==Breed::Blue)r.head.x-=3;
+        Basis face=Basis::turn(r.yaw,r.pitch,r.roll);
+        Canvas canvas;
+        for(int j=0;j<8;j++){
+            int side=j<4?-1:1;
+            Groom g{canvas,breed};
+            g.ear(r.head,face,side,(j%4)*4.f);
+            canvas.copy(image,w*8,(j%8)*w,i*h,x,y,w,h);
+            for(int row=y*S;row<(y+h)*S;row++)
+                fill_n(&canvas.pix[row*X+x*S],w*S,Pixel{});
+        }
+        for(auto &p:canvas.pix)if(p.z>-800){
+            int pos=int(&p-canvas.pix.data()); fprintf(stderr,"Ear outside tile in %s %d (%d,%d)\n",c.name.c_str(),i,(pos%X)/S,(pos/X)/S);
+            abort();
+        }
+    }
+    Palette{}.write(out+"/"+c.name+"Ears.png",w*8,h*c.frames,image);
+}
+// Evaluate the continuous rig, not just the frames selected for a sheet.
+// A paw that stays planted must be stationary in screen coordinates.
+void verifyGait(bool running,bool climbing){
+    constexpr int samples=4096;
+    const float stance=climbing?.57f:running?.48f:.625f;
+    const float lead=climbing?.31f:running?.5f:.19f;
+    const float stride=climbing?103:running?128:85;
+    float worst=0,lift[4]={};
+    Rig first=gait(0,running,climbing),prev=first;
+    for(int i=1;i<=samples;i++){
+        float t=float(i)/samples;
+        Rig r=gait(t,running,climbing);
+        int contacts=0;
+        for(int j=0;j<4;j++){
+            float p=stepPhase(t,j,lead);
+            if(p<=stance){
+                if(abs(r.paws[j].y-154)>.001f)throw runtime_error("Paw above ground in stance");
+                ++contacts;
+                if(p>=1.f/samples){
+                    float slip=abs(r.paws[j].x-prev.paws[j].x+stride/samples);
+                    worst=max(worst,slip);
+                }
+            }
+            if(r.paws[j].y>154.001f)throw runtime_error("Foot below surface");
+            lift[j]=max(lift[j],154-r.paws[j].y);
+        }
+        if(!running && contacts<2)throw runtime_error("Lost walking support");
+        prev=r;
+    }
+    for(int j=0;j<4;j++)
+        if(lift[j]<10 || (first.paws[j]-prev.paws[j]).len()>.001f)
+            throw runtime_error("Incomplete stride");
+    if(worst>.0001f || (first.head-prev.head).len()>.001f)
+        throw runtime_error("Gait discontinuity");
+    printf("%s: %d samples, max stance displacement %.7f\n",
+        climbing?"climb":running?"trot":"walk",samples,worst);
+}
 void bake(Clip c,string out,Breed breed){
+    if(tracksEars(c.name))ears(c,out,breed);
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;
     Bytes image(W*cols*H*rows*4);
     #pragma omp parallel for schedule(dynamic)
@@ -124,15 +197,21 @@ int main(int argc,char **args){
         vector<pair<string,float>> samples={{"Walk",0},{"Walk",.21f},{"Watch",.2f},
           {"Wash",.53f},{"Groom",.45f},{"Nap",.35f},
           {"Stretch",.62f},{"Roll",.47f},{"Paw",.42f},
-          {"Gather",1},{"Leap",.52f},{"Love",.41f}};
+          {"Sniff",.35f},{"Glance",.48f},{"Trot",.31f}};
         #pragma omp parallel for
         for(int i=0;i<12;i++){
             Canvas can;
-            render(can,samples[i].first,samples[i].second,Breed::Ginger);
+            render(can,samples[i].first,samples[i].second,Breed::Ginger,true);
             if(samples[i].first=="Watch")render(can,"Swish",.2f,Breed::Ginger);
             can.copy(image,W*3,(i%3)*W,(i/3)*H);
         }
         png("build/proof.png",W*3,H*4,image);
+        return 0;
+    }
+    if(argc>1 && string(args[1])=="--check"){
+        verifyGait(false,false);
+        verifyGait(true,false);
+        verifyGait(false,true);
         return 0;
     }
     bool any=false;
