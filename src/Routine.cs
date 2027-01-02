@@ -11,7 +11,7 @@ namespace SillCat
         internal int Hour { get; set; }
         internal Temper Personality { get; set; }
         internal bool Returning { get; private set; }
-        internal bool CanChooseSpot { get { return CanInterrupt && (Perched || Y==Area.Bottom); } }
+        internal bool CanChooseSpot { get { return CanInterrupt && !Visiting && (Perched || Y==Area.Bottom); } }
         internal Habits.Spot Bed { get { return Memory.Favorite(Display); } }
         bool napRecorded;
         double nextBond;
@@ -53,7 +53,7 @@ namespace SillCat
         }
         void RecordNap()
         {
-            if (napRecorded || Age<8) return;
+            if (Visiting || napRecorded || Age<8) return;
             napRecorded=true;
             Memory.Remember(Display,Area,X,Y,Perched,false);
         }
@@ -111,8 +111,10 @@ namespace SillCat
         }
         void BeginReturn()
         {
+            CancelApproach(); StopPlay();
             Returning=true;
             target=null;
+            if (OnWindow) { Dismount(); return; }
             if (LongCoat && PoseNow==Pose.Nap) { WakeUp(); return; }
             if (LongCoat && !Perched && Seated) { Set(Pose.Rise,.36); return; }
             Route();
@@ -148,7 +150,7 @@ namespace SillCat
 
         internal void Notice(Point pointer,double speed=340)
         {
-            if (Quiet || Returning || Clock<nextPaw ||
+            if (Quiet || Returning || (Visiting && !OnWindow) || Clock<nextPaw ||
                 !(PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Wash || PoseNow==Pose.Groom)) return;
             double dx=(pointer.X-X)/Scale,dy=(Y-pointer.Y)/Scale;
             if (Math.Abs(dx)<17 || Math.Abs(dx)>113 || dy<12 || dy>110) return;

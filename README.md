@@ -4,11 +4,28 @@
 
 [**下载 Windows 免安装包**](https://github.com/conanxin/SillCat/releases/latest/download/SillCat-Windows.zip) · [版本记录与校验值](https://github.com/conanxin/SillCat/releases) · [设计与实现](docs/design.md) · [English](#english)
 
-![慢热的橘猫从缩头到伸爪，最后沿着两层文件夹跳回熟悉的小窝](docs/sillcat.gif)
+![橘猫从窗口侧边爬上窗沿，跟着窗口移动，下地追指针、扑萤火虫](docs/sillcat.gif)
 
-*[21 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.3.0/SillCat-v0.3.0.mp4)。模拟桌面和时间，使用程序的实际动作与寻路代码。字幕只出现在演示中。*
+*[20 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.4.0/SillCat-v0.4.0.mp4)使用程序的实际动作和绘图代码。桌面、照片窗口、鼠标与字幕由脚本绘制。*
 
-## 0.3.0 · 有性格的猫
+## 0.4.0 · 窗沿散步
+
+想看猫从窗口侧边爬上去，可以给它留一条路。
+
+1. 打开一个普通窗口，取消最大化。把它放在屏幕中下方，底边靠近任务栏，侧面和上方各留一只猫的位置。
+2. 右键猫或通知区域图标，选 **玩耍与窗口 → 沿窗口散步**。这项功能默认关闭。
+3. 等它在地面上开始探索，或者选 **现在去窗沿**。猫会走到窗口旁，抓住侧边往上爬，翻上去再沿顶边走。等它站稳后慢慢移动窗口，它会跟着走。
+
+窗口太高时可以直接把猫拖到上沿。选项变灰时，试试放宽窗口、把它移低，或者让猫先回到地面。窗口关闭、最小化或被另一扇普通窗口替代时，它会落回地面。窗口只供临时停留，常睡点和指定的小窝仍然有效。
+
+### 和它玩一会儿
+
+- 在猫前方的桌面空白处连续移动鼠标，它会小跑几步，伸爪试着碰指针。指针移到工作窗口里，它会停下。开启鼠标穿透后不会追逐。
+- 等猫站在地面上，选 **玩耍与窗口 → 放一只萤火虫**。它会压低身子，摆摆尾巴，小跑、扑跳，最后试着抓住那点光。
+- 平时它也会自己玩。关闭 **主动追逐和玩耍** 可停用自动追逐与随机萤火虫。仍可手动放出萤火虫，轻轻靠近时也能看到慢眨眼。
+- 长毛猫有了站姿伸展，散步、小跑和侧边攀爬各有独立步态。两套外观都能爬窗和追逐。
+
+## 性格与习惯
 
 在 **性格** 里选一只慢热的猫。第一次快速把指针移到它面前，它可能会缩一下脖子。隔几秒摸摸它，等它和你熟了，再用同样的速度靠近，它可能会伸爪碰你。
 
@@ -25,7 +42,7 @@
 - **把这里设为小窝** 可以立即指定位置。选 **让它自己选** 恢复自然偏好。小窝记的是位置，移走文件夹后，它会寻找附近的落脚点，够不着就在下面睡。
 - **打个盹** 让它留在原处睡到你叫醒它。**回窝打盹** 是一次短睡。平常困了，它也可能自己回去。
 - **过来走走** 和睡觉指令会逐渐改变当前四小时时段的偏好。**小窝与作息** 里能看到时段、偏好和熟悉程度。**清除所有小窝与习惯** 会同时清除各屏幕的小窝、作息和熟悉程度，保留性格与外观。
-- 从旧版更新时，先从通知区域退出旧版，再启动新版。原来的五项设置会保留。
+- 从旧版更新时，先从通知区域退出旧版，再启动新版。原有设置和本机习惯会保留。
 
 ## 给它搭一条路
 
@@ -39,10 +56,10 @@
 | --- | --- |
 | 把指针挪到猫面前 | 轻轻靠近会慢眨眼，较快时可能伸爪或缩头 |
 | 单击猫 | 眯眼仰头或冒出一颗心。清醒时相隔至少 3 秒的抚摸会增加熟悉程度 |
-| 按住拖动、松手 | 靠近图标会落在上面，其他地方会回到地面 |
+| 按住拖动、松手 | 靠近图标或启用的窗口上沿会落在上面，其他地方回到地面 |
 | 右键猫或通知区域图标 | 选性格、指定小窝、换大小、切换显示器、隐藏或退出 |
 | 打开「小动作」或「外观」 | 让长毛猫伸懒腰、翻身、舔毛，或换成插画猫 |
-| 关闭「把图标当台阶」 | 只沿工作区底边活动，停止轮询桌面图标 |
+| 关闭「把图标当台阶」 | 停止轮询桌面图标。窗口散步可单独控制 |
 | 打开「鼠标穿透」 | 点击直接交给下层窗口。从通知区域关闭此选项 |
 | 打开「总在最前面」 | 允许猫盖在工作窗口上，检测到占满屏幕的前台窗口时仍暂时隐藏 |
 
@@ -52,14 +69,15 @@
 
 - 面向 Windows 10 / 11 和 .NET Framework 4.8 或更高版本。无需管理员权限、安装向导或联网。当前发布包未做代码签名。
 - 默认从主显示器开始。猫以工作区下沿为地面。任务栏在侧边、顶部或自动隐藏时，猫仍沿工作区底边活动。
-- 程序仅请求资源管理器桌面图标的屏幕矩形，不读取文件内容、名称或路径，不移动桌面文件。桌面图标不可见、外壳不兼容或布局读取失败时，自动改为只在地面活动。
-- 外观、性格、大小、图标开关、置顶和穿透保存在 `%LOCALAPPDATA%\SillCat\settings.txt`。同目录的 `habits.txt` 只存相对位置、显示器序号、落脚类型和有限的分数，不保存文件名、鼠标轨迹、时间戳或截图。无联网、遥测和开机启动项。退出后删除程序即可移除，设置目录可一并删除。
+- 攀爬图标时只请求资源管理器桌面图标的屏幕矩形，不读取文件内容、名称或路径，不移动桌面文件。桌面图标不可见、外壳不兼容或布局读取失败时，会跳过图标。
+- 开启窗口散步后，额外检查当前屏幕前方的普通窗口边界和可见状态。不读取标题、进程名与窗口内容，不移动窗口，也不存储窗口位置。无边框应用、浮动工具条和第三方桌面可能无法识别。
+- 外观、性格、大小、玩耍、图标、窗口、置顶和穿透设置保存在 `%LOCALAPPDATA%\SillCat\settings.txt`。同目录的 `habits.txt` 只存相对位置、显示器序号、落脚类型和有限的分数，不保存文件名、鼠标轨迹、时间戳或截图。无联网、遥测和开机启动项。退出后删除程序即可移除，设置目录可一并删除。
 - 多屏只显示一只猫。可以用菜单切换屏幕。松手跨屏时先落回新屏幕的地面，下一轮再获取图标。桌面布局刷新约需 7 秒。小窝按显示器序号区分，重新接线后若屏幕顺序发生变化，可能需要重新指定。
 - 隐藏应用或检测到前台程序完整覆盖工作区时，暂停动画。第三方桌面、全屏应用和混合 DPI 环境的表现可能不同。
 
 ## 从源码构建
 
-在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 338 帧毛发动画](tools/fur/README.md)时需要 C++ 工具。
+在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 438 帧毛发动画](tools/fur/README.md)时需要 C++ 工具。
 
 ```powershell
 .\build.ps1 -Test -Package
@@ -67,9 +85,9 @@
 ```
 
 - `-Test` 检查行为、边界和透明绘制。可在无交互的 Windows 构建机器上运行。
-- `-Smoke` 额外在当前 Windows 会话中读取桌面图标矩形，在隐藏窗口测试分层绘制、菜单与穿透样式，不显示猫。
+- `-Smoke` 额外在当前 Windows 会话中读取桌面图标矩形并探测窗口边界，在隐藏窗口测试分层绘制、菜单与穿透样式，不显示猫。
 - `-Package` 生成 `build/SillCat-Windows.zip` 和 SHA-256 校验文件。
-- `-Preview` 用相同的猫和模拟桌面在 `build/frames` 生成 525 帧。合成动图见[设计说明](docs/design.md)。
+- `-Preview` 用相同的猫和模拟桌面在 `build/frames` 生成 500 帧。合成动图见[设计说明](docs/design.md)。
 
 ## English
 
@@ -77,13 +95,17 @@ SillCat is a tiny, offline Windows desktop companion. Your icon layout determine
 
 [Download the portable ZIP](https://github.com/conanxin/SillCat/releases/latest/download/SillCat-Windows.zip), extract it, and run **SillCat.exe** on Windows 10 or 11 with .NET Framework 4.8+. Press **Win + D** if a window is in the way. Arrange a couple of folders like steps above the taskbar. After a few seconds, choose **Go exploring** from the tray menu or drag the cat to a folder. Move the pointer near its face or click to pet it.
 
+**Window walks are opt-in.** Open **Play and windows → Walk on windows**. Place a wide, restored window near the taskbar with room above it and to one side. Try **Climb a window now** while the cat is on the ground, or drag it to the top edge. Once it lands, move the window. A window visit never changes a saved bed.
+
+Move the pointer across the desktop near the cat for a short chase, or choose **Release a firefly**. Turn off **Chase and play on its own** for quieter company. Manual fireflies are still available.
+
 Choose **Personality → Curious, Shy or Sleepy**. A shy cat may flinch at a quick approach. Slowly move the pointer toward its face for a blink. Space your pets at least three seconds apart to build familiarity.
 
 Let it sleep somewhere for eight visible seconds or choose **Home and habits → Make this spot home**. Move it away, then try **Nap at home**. It finds a route across the current icons or sleeps on the floor below a missing ledge. **Stay asleep** keeps it where it is until you wake it. Your play and sleep requests influence six local four-hour periods. **Forget all homes and habits** resets those preferences and familiarity on all displays.
 
-The default ginger longhair includes 338 transparent frames. Use **Actions** to stretch, roll over or groom. The cat comes down from an icon before stretching or rolling. Choose **Appearance → Classic illustration** for the original style. Quit an older copy before launching this version.
+The default ginger longhair includes 438 transparent frames. Use **Actions** to stretch, roll over or groom. The cat comes down from an icon before stretching or rolling. Choose **Appearance → Classic illustration** for the original style. Quit an older copy before launching this version.
 
-Right-click the cat or its tray icon for size, display, nap, always-on-top, click-through, hide and quit. If click-through is on, use the tray icon. Only desktop item bounds are requested. No network, tracking, file moves, setup or autostart. Settings and a small numeric habit file live under `%LOCALAPPDATA%\SillCat`. Display order changes can affect which home is recalled. This build is unsigned.
+Right-click the cat or its tray icon for size, display, nap, always-on-top, click-through, hide and quit. If click-through is on, use the tray icon. The app uses desktop icon bounds and, optionally, window geometry. Window titles and contents are never collected. No network, tracking, file moves, setup or autostart. Settings and a small numeric habit file live under `%LOCALAPPDATA%\SillCat`. Display order changes can affect which home is recalled. This build is unsigned.
 
 Build with `.\build.ps1 -Test -Package` in Windows PowerShell. No external packages. The animated preview uses a synthetic desktop and the app's actual renderer and movement code.
 

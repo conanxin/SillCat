@@ -24,6 +24,44 @@ namespace SillCat
         [StructLayout(LayoutKind.Sequential)]
         struct Bounds { internal int left,top,right,bottom; }
 
+        delegate bool Visit(IntPtr h,IntPtr data);
+        [DllImport("user32.dll")] static extern bool EnumWindows(Visit visit,IntPtr data);
+        [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int key,out Bounds value,int size);
+        [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int key,out int value,int size);
+
+        // Pick the frontmost ordinary window on this display. Skip shell surfaces,
+        // tools and hidden desktops. No title, process name or client pixels are read.
+        internal static IntPtr FrontFrame(IntPtr self,Rectangle area,out Rectangle bounds)
+        {
+            IntPtr chosen=IntPtr.Zero;
+            Rectangle visible=Rectangle.Empty;
+            EnumWindows(delegate(IntPtr h,IntPtr ignored)
+            {
+                const int caption=0xc00000, resize=0x40000;
+                if (h==self || !IsWindowVisible(h) || IsIconic(h) ||
+                    (GetWindowLong(h,Style)&(Tool|NoActivate|Pass))!=0) return true;
+                int style=GetWindowLong(h,-16);
+                if ((style&caption)!=caption && (style&resize)==0) return true;
+                if (Desktop.IsShell(h)) return true;
+                int cloaked;
+                if (DwmGetWindowAttribute(h,14,out cloaked,4)==0 && cloaked!=0) return true;
+                Bounds r;
+                if (DwmGetWindowAttribute(h,9,out r,16)!=0 && !GetWindowRect(h,out r)) return true;
+                var rect=Rectangle.FromLTRB(r.left,r.top,r.right,r.bottom);
+                var overlap=Rectangle.Intersect(area,rect);
+                if (overlap.Width<90 || overlap.Height<32) return true;
+                if (IsZoomed(h)) return false;
+                chosen=h;
+                visible=rect;
+                return false;
+            },IntPtr.Zero);
+            bounds=visible;
+            return chosen;
+        }
+
         internal static void ClickThrough(IntPtr h, bool enabled)
         {
             int style = GetWindowLong(h,Style);

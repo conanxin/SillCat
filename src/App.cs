@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.3.0.0")]
-[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]
 
 namespace SillCat
 {
@@ -40,7 +40,8 @@ namespace SillCat
         readonly string prefs, habits;
         Temper personality;
         double nextSave;
-        bool sampled;
+        bool sampled, walkWindows, playful=true;
+        double nextFrameRead;
         Screen screen;
         Cat cat;
         Icon badge;
@@ -68,6 +69,7 @@ namespace SillCat
             screen = Screen.PrimaryScreen;
             cat = new Cat(screen.WorkingArea,Windows.Scale(screen,size),Environment.TickCount);
             cat.LongCoat=!classic;
+            cat.Playful=playful;
             cat.Personality=personality;
             cat.Memory=Habits.Load(habits);
             cat.Display=DisplayIndex(screen);
@@ -126,6 +128,8 @@ namespace SillCat
                 if (!File.Exists(prefs)) return;
                 foreach (string line in File.ReadAllLines(prefs))
                 {
+                    if (line=="windows=1") walkWindows=true;
+                    if (line=="play=0") playful=false;
                     if (line=="coat=classic") classic=true;
                     if (line=="temper=Shy") personality=Temper.Shy;
                     if (line=="temper=Sleepy") personality=Temper.Sleepy;
@@ -146,7 +150,8 @@ namespace SillCat
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
                 File.WriteAllLines(prefs,new string[]{ "coat="+(classic?"classic":"ginger"), "size="+size, "climb="+(climbing?1:0),
-                    "top="+(top?1:0), "through="+(through?1:0), "temper="+personality });
+                    "top="+(top?1:0), "through="+(through?1:0), "temper="+personality,
+                    "windows="+(walkWindows?1:0), "play="+(playful?1:0) });
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -176,6 +181,43 @@ namespace SillCat
             cat.Perform(action);
         }
 
+        void MakePlayMenu(ToolStripItemCollection items)
+        {
+            var sub=Add(items,T("玩耍与窗口","Play and windows"),null,false).DropDownItems;
+            Add(sub,T("放一只萤火虫","Release a firefly"),delegate
+            {
+                if (hidden) Toggle();
+                cat.Firefly();
+            },false).Enabled=cat.CanPlay;
+            Add(sub,T("主动追逐和玩耍","Chase and play on its own"),delegate
+            {
+                playful=!playful;
+                cat.Playful=playful;
+                if (!playful) cat.StopPlay();
+                Save();
+            },playful);
+            sub.Add(new ToolStripSeparator());
+            Add(sub,T("沿窗口散步","Walk on windows"),delegate
+            {
+                walkWindows=!walkWindows;
+                if (!walkWindows) cat.SetWindow(IntPtr.Zero,Rectangle.Empty);
+                nextFrameRead=0;
+                Save();
+            },walkWindows);
+            Add(sub,T("现在去窗沿","Climb a window now"),delegate
+            {
+                if (hidden) Toggle();
+                cat.VisitWindow();
+            },cat.Visiting).Enabled=walkWindows && cat.CanVisit;
+        }
+
+        void ReadFrame()
+        {
+            Rectangle bounds;
+            IntPtr id=Windows.FrontFrame(Handle,cat.Area,out bounds);
+            cat.SetWindow(id,bounds);
+        }
+
         void MakeHabitsMenu(ToolStripItemCollection items)
         {
             var choices=Add(items,T("性格","Personality"),null,false).DropDownItems;
@@ -201,7 +243,7 @@ namespace SillCat
             {
                 if (hidden) Toggle();
                 cat.ReturnHome();
-            },cat.Returning).Enabled=bed!=null && cat.CanChooseSpot;
+            },cat.Returning).Enabled=bed!=null && (cat.CanChooseSpot || cat.OnWindow);
             Add(sub,T("把这里设为小窝","Make this spot home"),delegate { cat.Pin(); },false).Enabled=cat.CanChooseSpot;
             Add(sub,T("让它自己选","Let the cat choose"),delegate
             {
@@ -228,11 +270,12 @@ namespace SillCat
             if (!classic)
             {
                 var actions=Add(items,T("小动作","Actions"),null,false);
-                actions.Enabled=cat.PoseNow!=Pose.Leap && cat.PoseNow!=Pose.Carry;
+                actions.Enabled=cat.CanInterrupt;
                 Add(actions.DropDownItems,T("伸个懒腰","Stretch"),delegate { Play(Pose.Stretch); },false);
                 Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
                 Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
             }
+            MakePlayMenu(items);
             MakeHabitsMenu(items);
             var coats=Add(items,T("外观","Appearance"),null,false).DropDownItems;
             Add(coats,T("长毛橘猫","Ginger longhair"),delegate { SelectCoat(false); },!classic);
@@ -256,6 +299,8 @@ namespace SillCat
             Add(items,T("鼠标穿透","Click through"),delegate
             {
                 through=!through;
+                cat.Pointer(Point.Empty,0,false);
+                sampled=false;
                 Windows.ClickThrough(Handle,through);
                 Save();
             },through);
@@ -286,6 +331,8 @@ namespace SillCat
         void Toggle()
         {
             hidden=!hidden;
+            cat.Pointer(Point.Empty,0,false);
+            nextFrameRead=0;
             if (hidden) Hide();
             else
             {
@@ -310,7 +357,7 @@ namespace SillCat
             layer.Dispose();
             layer=new Layer(cat.Scale);
             generation++;
-            nextRead=nextCheck=0;
+            nextFrameRead=nextRead=nextCheck=0;
         }
 
         void RefreshSteps()
@@ -367,7 +414,17 @@ namespace SillCat
                 nextCheck=now+.48;
                 CheckDisplay();
             }
-            if (covered || menu.Visible) { sampled=false; timer.Interval=180; return; }
+            if (covered || menu.Visible)
+            {
+                cat.Pointer(Point.Empty,0,false);
+                sampled=false; nextFrameRead=0; timer.Interval=180;
+                return;
+            }
+            if (walkWindows && !held && now>=nextFrameRead)
+            {
+                ReadFrame();
+                nextFrameRead=now+(cat.Visiting?.08:.48);
+            }
             if (climbing && !held && now>=nextRead)
             {
                 nextRead=now+7;
@@ -387,11 +444,12 @@ namespace SillCat
             }
             else
             {
-                if (sampled && dt>0 && cursor!=previous && !through && Math.Abs(cursor.X-cat.X)<120*cat.Scale &&
-                    Math.Abs(cursor.Y-cat.Y)<120*cat.Scale && Desktop.CanPlay(cursor,Handle))
+                if (sampled && dt>0 && cursor!=previous && !through)
                 {
+                    bool available=Math.Abs(cursor.X-cat.X)<425*cat.Scale && Math.Abs(cursor.Y-cat.Y)<139*cat.Scale &&
+                                   Desktop.CanPlay(cursor,Handle);
                     double dx=cursor.X-previous.X, dy=cursor.Y-previous.Y;
-                    cat.Notice(cursor,Math.Sqrt(dx*dx+dy*dy)/(cat.Scale*dt));
+                    cat.Pointer(cursor,Math.Sqrt(dx*dx+dy*dy)/(cat.Scale*dt),available);
                 }
                 previous=cursor;
                 sampled=true;
@@ -446,6 +504,7 @@ namespace SillCat
                     MoveTo(next,cursor.X);
                     cat.Carry(cursor.X,cursor.Y+52*cat.Scale);
                 }
+                if (walkWindows) ReadFrame();
                 cat.Release();
             }
             nextCheck=0;

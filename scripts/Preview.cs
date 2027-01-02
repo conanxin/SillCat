@@ -11,8 +11,8 @@ namespace SillCat
 {
     class Preview
     {
-        const int W=880,H=440,Floor=382,Fps=25;
-        static readonly Point first = new Point(414,261), second = new Point(604,146);
+        const int W=960,H=540,Floor=482,Fps=25;
+        const double Scale=.86;
         static readonly Rectangle area = new Rectangle(0,0,W,Floor);
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xff000000)|rgb); }
         static void Box(Graphics g,int rgb,int x,int y,int w,int h,int r)
@@ -43,7 +43,7 @@ namespace SillCat
             using(var fmt=new StringFormat{ Alignment=StringAlignment.Center })
                 g.DrawString(title,font,brush,x,y,fmt);
         }
-        static void DesktopScene(Graphics g,int chapter)
+        static void DesktopScene(Graphics g)
         {
             g.SmoothingMode=SmoothingMode.AntiAlias;
             g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
@@ -76,7 +76,7 @@ namespace SillCat
             for(int j=0;j<levels.Length;j++)
             {
                 Point[] ridge=new Point[17];
-                for(int i=0;i<17;++i) ridge[i]=new Point(i*55,levels[j][i]);
+                for(int i=0;i<17;++i) ridge[i]=new Point(i*60,levels[j][i]+j*21);
                 using(var path=new GraphicsPath())
                 using(var fill=new SolidBrush(C(colors[j])))
                 {
@@ -85,15 +85,9 @@ namespace SillCat
                     g.FillPath(fill,path);
                 }
             }
-            foreach (Point p in new Point[]{first,second})
-            {
-                Folder(g,p.X,p.Y,62);
-                string label=p==first?"Sketches":"Photos";
-                Label(g,label,p.X+1,p.Y+52,15,0x345068);
-                Label(g,label,p.X,p.Y+51,15,0xffffff);
-            }
             Box(g,0xe9f1f7,-2,Floor,W+4,H-Floor+4,2);
             g.DrawLine(Pens.White,0,Floor,W,Floor);
+            g.TranslateTransform(40,100);
             int left=301;
             for(int i=0;i<4;i++)
                 Box(g,0x187ae0,left+i%2*14,398+i/2*14,12,12,1);
@@ -118,50 +112,89 @@ namespace SillCat
                 g.DrawArc(pen,760,405,20,20,218,104);g.DrawArc(pen,764,410,12,12,218,104);
             }
             g.FillEllipse(Brushes.DarkSlateGray,768,415,4,4);
-            Label(g,chapter==2?"23:10":"20:24",826,393,14,0x203448);
-            Label(g,chapter==0?"1/2/2027":"1/5/2027",826,412,13,0x203448);
+            Label(g,"20:24",856,393,14,0x203448);
+            Label(g,"1/2/2027",856,412,13,0x203448);
         }
-        static void Caption(Graphics g,int i)
+
+        static void Silhouette(Graphics g,int color,int level,params int[] heights)
         {
-            string eyebrow=i<140?"DAY  01     /     20:24":i<303?"DAY  04     /     20:24":"DAY  04     /     23:10";
-            string title=i<71?"第一次见面":i<140?"它喜欢睡在这儿":i<216?"多摸几次，它不躲了":
-                i<303?"慢慢靠近，眨眨眼":"该回窝了";
-            string text=i<71?"指针一晃，它缩了缩脖子。":i<140?"睡熟了，就记住这个位置。":
-                i<216?"同样的速度，这次换它伸爪。":i<303?"它也会慢慢闭上眼睛。":"沿着台阶，回到老地方。";
-            using(var f=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
-            using(var h=new Font("Microsoft YaHei UI",23,FontStyle.Bold,GraphicsUnit.Pixel))
-            using(var p=new Font("Microsoft YaHei UI",15,FontStyle.Regular,GraphicsUnit.Pixel))
-            using(var gold=new SolidBrush(C(0xffdfa0)))
-            using(var paper=new SolidBrush(C(0xf3f7ff)))
-            using(var shadow=new SolidBrush(Color.FromArgb(130,15,30,60)))
+            var points=new Point[heights.Length+2];
+            points[0]=new Point(0,level);
+            for(int i=0;i<heights.Length;i++)
+                points[i+1]=new Point(i*365/(heights.Length-1),heights[i]);
+            points[points.Length-1]=new Point(365,level);
+            using(var b=new SolidBrush(C(color)))g.FillPolygon(b,points);
+        }
+
+        static void Picture(Graphics g)
+        {
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+            Box(g,0xf0f3f5,0,0,365,295,16);
+            Box(g,0x475b73,13,11,16,14,4);
+            g.FillEllipse(Brushes.Gold,22,13,4,4);
+            Label(g,"Sunset.png",78,8,13,0x293c50);
+            using(var line=new Pen(C(0x394959),1.15f))
             {
-                g.DrawString(eyebrow,f,shadow,35,183);
-                g.DrawString(eyebrow,f,gold,35,182);
-                g.DrawString(title,h,shadow,33,209);
-                g.DrawString(title,h,Brushes.White,33,208);
-                g.DrawString(text,p,shadow,35,247);
-                g.DrawString(text,p,paper,35,246);
+                g.DrawLine(line,260,17,270,17);
+                g.DrawRectangle(line,300,12,10,10);
+                g.DrawLine(line,340,12,350,22);g.DrawLine(line,340,22,350,12);
+            }
+            var clip=g.Save();
+            var canvas=new Rectangle(5,35,355,255);
+            g.SetClip(canvas);
+            using(var sky=new LinearGradientBrush(canvas,C(0xb16a74),C(0xffdfa0),90))
+            {
+                sky.InterpolationColors=new ColorBlend {
+                    Colors=new[]{C(0x685a89),C(0xe18379),C(0xffca8b),C(0xfee2ad)},
+                    Positions=new[]{0f,.38f,.67f,1f}};
+                g.FillRectangle(sky,canvas);
+            }
+            using(var sun=new SolidBrush(C(0xffebad)))g.FillEllipse(sun,211,103,55,55);
+            Silhouette(g,0xce746d,208,136,125,121,143,149,166,148,144,161,160,140,110,119);
+            Silhouette(g,0x935266,213,149,145,153,165,169,180,171,165,180,166,146,133,110);
+            Silhouette(g,0x624362,212,173,157,179,187,194,181,175,186,190,182,161,168,155);
+            using(var sea=new LinearGradientBrush(new Rectangle(0,200,365,94),C(0xffc085),C(0xa74c67),90))
+                g.FillRectangle(sea,0,200,365,94);
+            var random=new Random(89);
+            using(var sun=new Pen(C(0xffdf9e),1.6f))
+                for(int i=0;i<45;i++)
+                {
+                    int y=200+random.Next(90),x=238+random.Next(-23,24);
+                    g.DrawLine(sun,x-random.Next(1,21),y,x+random.Next(1,16),y);
+                }
+            Silhouette(g,0x433556,214,107,146,170,193,203,205,206,204,204,203,201,187,177);
+            Silhouette(g,0x262742,294,225,232,238,251,264,275,272,279,252,251,236,229,213);
+            using(var bird=new Pen(C(0x423553),1.5f))
+                for(int i=0;i<3;i++)
+                {
+                    int x=115+21*i,y=94-(i==1?12:i);
+                    g.DrawBezier(bird,x-8,y-3,x-3,y-4,x,y+1,x,y+1);
+                    g.DrawBezier(bird,x,y+1,x+1,y-2,x+5,y-4,x+8,y-3);
+                }
+            g.Restore(clip);
+        }
+
+        static void Caption(Graphics g,int chapter)
+        {
+            string[] titles={"窗沿散步","跟着窗子走","追上你的鼠标","扑一只萤火虫","玩累了"};
+            string[] notes={"先跳起来，再攀上窗沿。","挪动窗口，脚下的路也会变。","在桌面上晃一晃指针。","压低身子，瞄准，再扑！","就在这里睡一会儿。"};
+            using(var f=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var h=new Font("Microsoft YaHei UI",26,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var p=new Font("Microsoft YaHei UI",15,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var gold=new SolidBrush(C(0xffdb93)))
+            using(var paper=new SolidBrush(C(0xf3f7ff)))
+            using(var shade=new SolidBrush(Color.FromArgb(160,20,32,52)))
+            {
+                g.DrawString("SILLCAT     /     0.4",f,shade,33,213);
+                g.DrawString("SILLCAT     /     0.4",f,gold,33,212);
+                g.DrawString(titles[chapter],h,shade,31,240);
+                g.DrawString(titles[chapter],h,Brushes.White,31,239);
+                g.DrawString(notes[chapter],p,shade,33,284);
+                g.DrawString(notes[chapter],p,paper,33,283);
             }
         }
 
-        static Point Pointer(int i)
-        {
-            int n=i<140?i:i-140;
-            if (n>=5 && n<=57)
-            {
-                double x=697+Math.Max(0,18-n)*(.88*510/Fps);
-                x-=Math.Min(1,Math.Max(0,(n-25)/12.0))*70;
-                x+=Math.Max(0,n-43)*20;
-                return new Point((int)Math.Round(x),n<25?70:70+Math.Min(5,n-25));
-            }
-            if (i>=242 && i<304)
-            {
-                int x=700+(int)Math.Round((265-i)*(.88*90/Fps));
-                if (i>275) x=668+Math.Max(0,i-284)*14;
-                return new Point(x,77);
-            }
-            return new Point(910,40);
-        }
         static void Cursor(Graphics g,Point pos)
         {
             var s=g.Save();
@@ -172,63 +205,64 @@ namespace SillCat
             g.FillPolygon(Brushes.Black,p);
             g.Restore(s);
         }
-        static Cat Story(Habits memory,bool onLedge)
+        static Rectangle Panel(int i)
         {
-            var c=new Cat(area,.88,37);
-            c.Personality=Temper.Shy;
-            c.Hour=onLedge?20:23;
-            c.Memory=Habits.Decode(memory.Encode());
-            c.Resize(area,.88,140);
-            c.SetSteps(new Point[]{first,second});
-            if (onLedge)
-            {
-                c.Carry(second.X,second.Y); c.Release();
-                while(c.PoseNow==Pose.Leap) c.Tick(1.0/Fps);
-                c.Rest(false);
-            }
-            else c.ReturnHome();
-            return c;
+            double u=Cat.Limit((i-102)/39.0,0,1);
+            double f=u*u*(3-2*u);
+            return new Rectangle(390+(int)Math.Round(32*f),150+(int)Math.Round(17*f),365,295);
         }
         static void Main()
         {
-            var cat=Story(new Habits(),true);
+            var cat=new Cat(area,Scale,1);
+            cat.Resize(area,Scale,122);
+            cat.SetWindow(new IntPtr(101),Panel(0));
+            cat.VisitWindow();
             Directory.CreateDirectory("build/frames");
             using(var art=new Longhair())
             using(var bg=new Bitmap(W,H))
+            using(var photo=new Bitmap(365,295))
             using(var b=new Bitmap(W,H,PixelFormat.Format24bppRgb))
             using(var g=Graphics.FromImage(b))
             {
+                using(var gs=Graphics.FromImage(bg)) DesktopScene(gs);
+                using(var gs=Graphics.FromImage(photo)) Picture(gs);
                 g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 Pose last=Pose.Carry;
                 var seen=new System.Collections.Generic.HashSet<Pose>();
-                for(int i=0;i<21*Fps;i++)
+                int exit=-1, chase=-1, caught=-1, toy=-1, touch=-1;
+                Point cursor=Point.Empty;
+                for(int i=0;i<20*Fps;i++)
                 {
-                    if (i==0 || i==140 || i==303)
-                        using(var gs=Graphics.FromImage(bg)) DesktopScene(gs,i==0?0:i==140?1:2);
-                    if (i==140)
+                    Rectangle r=Panel(i);
+                    if (exit<0 && !cat.Visiting)
                     {
-                        // Compress a long nap and the two intervening visits.
-                        for(int j=0;j<8*Fps;j++) cat.Tick(1.0/Fps);
-                        if (cat.Bed==null || cat.Bed.In(area)!=second) throw new Exception("Missing memory");
-                        for(int visit=0;visit<2;visit++)
-                        {
-                            cat=Story(cat.Memory,true);
-                            cat.Pet();
-                        }
-                        cat=Story(cat.Memory,true);
+                        exit=i;
+                        cat.SetWindow(IntPtr.Zero,Rectangle.Empty);
                     }
-                    Point cursor=Pointer(i);
-                    if(i==18 || i==158 || i==265)
+                    if (exit<0) cat.SetWindow(new IntPtr(101),r);
+                    if (exit>=0 && chase<0 && cat.PoseNow==Pose.Land && cat.Y==Floor)
                     {
-                        double speed=(Pointer(i-1).X-cursor.X)*Fps/cat.Scale;
-                        cat.Notice(cursor,speed);
+                        chase=i;
+                        cat.Rest(false);
                     }
-                    if(i==37 || i==177)cat.Pet();
-                    if(i==72)cat.RequestRest(true);
-                    if(i==211)cat.Perform(Pose.Groom);
-                    if(i==255)cat.Rest(false);
-                    if(i==303)cat=Story(cat.Memory,false);
+                    if (chase>=0 && caught<0)
+                    {
+                        int n=i-chase;
+                        cursor=new Point(775-n*7,Floor-75);
+                        if (n>=6) cat.Pointer(cursor,7*Fps/Scale,true);
+                        if (cat.PoseNow==Pose.Paw) caught=i;
+                    }
+                    if (caught>=0)
+                    {
+                        int n=i-caught;
+                        if(n==20) cat.Pet();
+                        if(n==53) cat.Perform(Pose.Groom);
+                        if(n==98) { cat.Firefly(); toy=i; }
+                        if(n>20) cursor.Offset(-10,-13);
+                    }
+                    if (toy>=0 && touch<0 && cat.PoseNow==Pose.Paw) touch=i;
+                    if (touch>=0 && i==touch+21) cat.RequestRest(true);
                     cat.Tick(1.0/Fps);
                     if(last!=cat.PoseNow)
                     {
@@ -237,16 +271,22 @@ namespace SillCat
                         Console.WriteLine("{0} {1} ({2:0},{3:0})",i,last,cat.X,cat.Y);
                     }
                     g.DrawImageUnscaled(bg,0,0);
-                    Caption(g,i);
+                    int chapter=touch>=0 && i>touch+20 ? 4 : toy>=0 ? 3 : chase>=0 ? 2 : i>=96 ? 1 : 0;
+                    Caption(g,chapter);
                     art.Draw(g,cat.X,cat.Y,cat);
-                    Cursor(g,cursor);
+                    if(exit<0) g.DrawImageUnscaled(photo,r.X,r.Y);
+                    else if(i-exit<12)
+                    {
+                        float f=(i-exit)/12f;
+                        g.DrawImage(photo,r.X+(500-r.X)*f,r.Y+(510-r.Y)*f,365*(1-f),295*(1-f));
+                    }
+                    if (chase>=0 && toy<0) Cursor(g,cursor);
                     b.Save("build/frames/"+i.ToString("0000")+".png",ImageFormat.Png);
                 }
-                foreach(Pose expected in new Pose[]{Pose.Flinch,Pose.Blink,Pose.Aim,Pose.Paw,Pose.Love,
-                    Pose.Groom,Pose.Nap,Pose.Leap,Pose.Land})
+                foreach(Pose expected in new Pose[]{Pose.Walk,Pose.Climb,Pose.Bow,Pose.Paw,Pose.Love,
+                    Pose.Trot,Pose.Wiggle,Pose.Nap,Pose.Leap,Pose.Land,Pose.Groom})
                     if (!seen.Contains(expected))throw new Exception("Missing action "+expected);
-                if (cat.PoseNow!=Pose.Nap || cat.Y!=second.Y || cat.X!=second.X)
-                    throw new Exception("Did not return to the learned spot");
+                if (cat.PoseNow!=Pose.Nap || touch<0) throw new Exception("Story incomplete");
             }
         }
     }

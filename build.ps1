@@ -12,12 +12,12 @@ function Invoke-Compiler {
 Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
-    Invoke-Compiler '/out:build\Badge.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\Art.cs' 'scripts\Badge.cs'
+    Invoke-Compiler '/out:build\Badge.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Art.cs' 'scripts\Badge.cs'
     & .\build\Badge.exe
     if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed.' }
     $clips = @(Get-ChildItem -LiteralPath 'assets\ginger' -Filter '*.png' -File |
         ForEach-Object { '/resource:assets\ginger\' + $_.Name + ',SillCat.ginger.' + $_.Name })
-    if ($clips.Count -ne 21) { throw 'Expected 21 ginger animation sheets.' }
+    if ($clips.Count -ne 25) { throw 'Expected 25 ginger animation sheets.' }
     Invoke-Compiler @clips /target:winexe '/win32icon:build\SillCat.ico' '/win32manifest:src\SillCat.manifest' '/out:build\SillCat.exe' 'src\*.cs'
     Write-Host "Built $PSScriptRoot\build\SillCat.exe"
     if ($Test -or $Smoke) {
@@ -26,7 +26,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     }
     if ($Preview) {
-        Invoke-Compiler @clips '/out:build\Preview.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\Art.cs' 'src\Longhair.cs' 'scripts\Preview.cs'
+        Invoke-Compiler @clips '/out:build\Preview.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Art.cs' 'src\Longhair.cs' 'scripts\Preview.cs'
         & .\build\Preview.exe
         if ($LASTEXITCODE -ne 0) { throw 'Preview failed.' }
     }

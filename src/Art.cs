@@ -229,10 +229,11 @@ namespace SillCat
 
         void Moving(Pose pose, double t, double age, double stride, double flight, bool blink, double twitch)
         {
-            bool walk = pose == Pose.Walk, carry = pose == Pose.Carry;
+            bool walk = pose==Pose.Walk || pose==Pose.Trot || pose==Pose.Climb, carry = pose == Pose.Carry;
             double airborne = pose == Pose.Leap ? S(Pi*flight) : (carry ? 1 : 0);
             double crouch = pose == Pose.Gather ? Math.Min(1,age/.19) :
                              pose == Pose.Land ? S(Pi*Math.Min(1,age/.23)) : 0;
+            if (pose==Pose.Wiggle) crouch=.6+.3*S(age*19);
             double bob = walk ? 2.25*S(stride*4*Pi) : crouch*13 - airborne*9;
             double stretch = (carry ? -8 : 27) * airborne;
             if (!walk) stride = .21;
@@ -332,7 +333,8 @@ namespace SillCat
             bool blink = clock % 4.83 > 4.67;
             double twitch = 10*Math.Pow(Math.Max(0,Co(clock*1.8)),36)*S(clock*25);
             if (pose == Pose.Nap) art.Sleeping(clock,twitch);
-            else if (pose == Pose.Walk || pose == Pose.Gather || pose == Pose.Leap ||
+            else if (pose==Pose.Trot || pose==Pose.Climb || pose==Pose.Wiggle ||
+                     pose == Pose.Walk || pose == Pose.Gather || pose == Pose.Leap ||
                      pose == Pose.Land || pose == Pose.Carry) art.Moving(pose,clock,age,stride,flight,blink,twitch);
             else art.Sitting(pose,clock,age,blink,twitch);
             g.Restore(state);

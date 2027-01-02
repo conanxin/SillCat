@@ -19,24 +19,47 @@ Rig blend(Rig r,const Rig &b,float t){
     for(int i=0;i<4;i++)r.paws[i]=mix(r.paws[i],b.paws[i],t);
     return r;
 }
-Rig walking(float t){
+// A planted paw moves backwards at the exact speed of the surface. During
+// recovery its toes tuck in, then extend just ahead of the next touchdown.
+Rig gait(float t,bool running,bool climbing){
     Rig r;
-    const float stance=.625f;
+    float stance=climbing?.57f:running?.48f:.625f;
+    float stride=climbing?103:running?128:85;
+    float lead=running?.5f:climbing?.31f:.19f;
     for(int i=0;i<4;i++){
-        float phase=fmodf(t+(i%2?0:.5f)+(i<2?.19f:0),1.f);
+        float phase=fmodf(t+(i%2?0:.5f)+(i<2?lead:0),1.f);
         float swing=sat((phase-stance)/(1-stance));
-        float x=phase<=stance ? 85*(stance*.5f-phase) : -85*stance*.5f*cosf(pi*swing);
-        float lift=(i<2?18.f:15.f)*sinf(pi*swing);
+        float recovery=ease(swing)-.075f*sinf(tau*swing);
+        float x=phase<=stance ? stride*(stance*.5f-phase) : stride*stance*(recovery-.5f);
+        float lift=(i<2?17.f:15.f)*sinf(pi*swing)*(1+.14f*sinf(tau*swing));
         r.paws[i].x=(i<2?123:222)+x+(i%2?0:-1);
-        r.paws[i].y=154-lift;
+        r.paws[i].y=154-lift*(running?1.58f:climbing?.79f:1);
+        r.paws[i].z+=(i%2?1:-1)*lift*.23f;
     }
-    r.hip.y+=2.7f*sinf(2*tau*(t+.19f)); r.chest.y+=2.6f*sinf(2*tau*t);
-    r.head.y+=1.7f*sinf(2*tau*t-.72f);r.pitch+=.032f*sinf(2*tau*t);
-    r.tailB.y+=7*sinf(tau*t-.5f);r.tailEnd.y+=11*sinf(tau*t-1.29f);
-    r.tailEnd.x+=3*cosf(tau*t);
+    float pulse=sinf(2*tau*t),sway=sinf(tau*t);
+    r.hip.y+=(running?5.4f:2.6f)*sinf(2*tau*(t+lead));
+    r.chest.y+=(running?5.5f:2.4f)*pulse;
+    r.hip.z+=3.5f*sway;r.chest.z-=2.5f*sway;
+    r.chest.x+=1.6f*cosf(tau*t);r.hip.x-=1.4f*cosf(tau*t);
+    r.head.y+=(running?3.1f:1.35f)*sinf(2*tau*t-.72f);
+    r.pitch+=.033f*pulse;r.yaw+=.045f*sway;
+    r.flick=1.4f*sinf(2*tau*t-1.7f);
+    r.tailB.y+=8*sinf(tau*t-.5f);r.tailEnd.y+=11*sinf(tau*t-1.29f);
+    r.tailEnd.x+=3*cosf(tau*t);r.tailEnd.z+=13*sway;
+    if(running){
+        r.chest.x+=5;r.head.y+=5;r.pitch-=.09f;
+        r.tailA={93,56+4*sway,0};r.tailB={49,79+11*sway,10};
+        r.tailEnd={24,53+13*sinf(tau*t-.74f),9*sway};
+    }
+    if(climbing){
+        // The wall is the paw plane. The player turns this camera view upright.
+        r.hip.y+=18;r.chest.y+=17;r.head.y+=19;r.pitch+=.24f;
+        r.head.x-=4;r.yaw-=.16f;
+        r.tailA={72,85+4*pulse,0};r.tailB={75,45+11*sway,0};
+        r.tailEnd={26,61+8*sinf(tau*t-1),5};
+    }
     return r;
 }
-
 Rig sitting(float t=0){
     float u=sinf(tau*t);
     Rig r;r.sit=1;
@@ -77,7 +100,27 @@ Rig compact(){
 }
 Rig pose(const string &name,float t){
     Rig r;float wave=sinf(tau*t);
-    if(name=="Walk")return walking(t);
+    if(name=="Walk"||name=="Trot"||name=="Climb")return gait(t,name=="Trot",name=="Climb");
+    if(name=="Wiggle"){
+        float k=ramp(0,.42f,t)*ramp(1,.86f,t);
+        float shake=k*sinf(tau*2.5f*t);
+        r.chest={212,79+34*k,0};r.head={249,58+32*k,0};
+        r.hip={123+2*shake,76-9*k+3*shake,8*shake};
+        r.pitch-=.22f*k;r.yaw-=.28f*k;r.flick=3*shake;
+        r.tailA.y-=17*k;r.tailB.y-=61*k;r.tailEnd.y-=66*k+19*shake;
+        r.tailEnd.z+=24*shake;r.paws[3].x+=11*k;
+        return r;
+    }
+    if(name=="Bow"){
+        float k=ramp(0,.38f,t)*ramp(1,.66f,t);
+        float lift=ramp(.59f,.83f,t)*ramp(1,.83f,t);
+        r.hip.x-=10*k;r.hip.y-=6*k;r.chest.y+=38*k;r.chest.x-=13*k;
+        r.head.y+=55*k-9*lift;r.head.x-=6*k;
+        r.tailA.y-=29*k;r.tailB.y-=108*k;r.tailEnd.y-=74*k+9*wave;
+        r.tailEnd.x+=17*k;r.blink=k;r.pitch+=.26f*k-.30f*lift;
+        r.paws[2].x+=54*k;r.paws[3].x+=41*k;
+        r.flick=3*bump((t-.86f)*15);return r;
+    }
     if(name=="Watch")return sitting(t);
     if(name=="Nap")return asleep(t);
     if(name=="Settle")return blend(r,sitting(),ease(t));

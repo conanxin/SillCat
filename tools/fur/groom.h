@@ -6,6 +6,7 @@ constexpr V ginger={221,136,63}, cream={254,232,192}, ivory={255,250,227},
 enum class Coat {Back, Chest, Flank, Leg, Sock, Head, Chin, Muzzle, Belly, Tail, Plain};
 struct Groom {
     Canvas &canvas;
+    float sweep=0;
     // Soft window light from upper left. Keep a warm bounce on the underside.
     V light(V n,V color,float ambient){
         float c=n.dot({-.34f,-.72f,.60f});
@@ -66,6 +67,12 @@ struct Groom {
         float variation=rng.noise(), bright=rng.noise(), fine=rng.next();
         float L=length*(.91f+.25f*variation+.20f*tuft);
         if(fine<.085f)L*=1.46f;
+        // Longer guard hairs trail the body more than the dense undercoat.
+        if(sweep>0 && L>5){
+            float lag=sweep*sat((L-5)*.095f);
+            dir.x-=lag;dir.y-=lag*(.45f+.35f*tuft);
+            if(fine<.085f)color=color+V{14,11,8}*sat(normal.z+.45f);
+        }
         V axis=(dir+normal*.54f+rng.jitter()*.132f).unit();
         V end=p+axis*L;
         end.y+=.0065f*L*L;

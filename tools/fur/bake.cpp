@@ -43,6 +43,8 @@ void leg(Groom &g,const Rig &r,int i){
 void render(Canvas &can,const string &name,float t){
     Rig r=pose(name,t);
     Groom g{can};
+    if(name=="Walk" || name=="Trot" || name=="Climb" || name=="Wiggle" || name=="Bow")
+        g.sweep=(name=="Trot"?.21f:.12f)*(.8f+.4f*sinf(2*tau*t-.84f));
     V hips=r.hip,shoulder=r.chest;
     Basis body=Basis::along(shoulder-hips);
     V y=body.y*cosf(r.twist)+body.z*sinf(r.twist);
@@ -67,12 +69,13 @@ void render(Canvas &can,const string &name,float t){
 }
 struct Clip { string name;int frames;bool loop; };
 const vector<Clip> clips={
-    {"Walk",24,true},{"Watch",24,true},{"Wash",24,false},{"Groom",24,false},
+    {"Walk",32,true},{"Watch",24,true},{"Wash",24,false},{"Groom",24,false},
     {"Nap",16,true},{"Paw",16,false},{"Love",16,false},{"Aim",8,false},
     {"Gather",6,false},{"Leap",16,false},{"Land",6,false},{"Carry",12,true},
     {"Stretch",32,false},{"Roll",40,false},{"Settle",8,false},{"Lie",10,false},
     {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false},
-    {"Blink",20,false},{"Flinch",16,false}
+    {"Blink",20,false},{"Flinch",16,false},
+    {"Trot",20,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false}
 };
 void bake(Clip c,string out){
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;

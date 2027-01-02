@@ -12,12 +12,15 @@ namespace SillCat
     internal sealed class Longhair : IDisposable
     {
         internal const int Width=304, Height=168, Pivot=170, Floor=160;
+        internal const int ToyWidth=Pivot+200;
         internal static int Count(Pose pose)
         {
             switch (pose)
             {
-                case Pose.Walk: case Pose.Watch: case Pose.Wash: case Pose.Groom: return 24;
-                case Pose.Blink: return 20;
+                case Pose.Walk: return 32;
+                case Pose.Bow: return 28;
+                case Pose.Climb: case Pose.Watch: case Pose.Wash: case Pose.Groom: return 24;
+                case Pose.Trot: case Pose.Wiggle: case Pose.Blink: return 20;
                 case Pose.Flinch: case Pose.Nap: case Pose.Paw: case Pose.Love: case Pose.Leap: return 16;
                 case Pose.Aim: case Pose.Settle: case Pose.Rise: return 8;
                 case Pose.Gather: case Pose.Land: return 6;
@@ -33,7 +36,7 @@ namespace SillCat
             int n=Count(c.PoseNow);
             switch (c.PoseNow)
             {
-                case Pose.Walk: return (int)(c.Stride*n)%n;
+                case Pose.Trot: case Pose.Climb: case Pose.Walk: return (int)(c.Stride*n)%n;
                 case Pose.Watch: return (int)(c.Age*8)%n;
                 case Pose.Nap: return (int)(c.Age*5)%n;
                 case Pose.Carry: return (int)(c.Age*11)%n;
@@ -80,14 +83,49 @@ namespace SillCat
             return current.Image;
         }
 
+        static void Firefly(Graphics g,double x,double y,Cat c)
+        {
+            var state=g.Save();
+            PointF pos=c.Light;
+            g.TranslateTransform((float)x+pos.X,(float)y+pos.Y);
+            g.ScaleTransform((float)c.Scale,(float)c.Scale);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float glow=(float)(.87+.13*Math.Sin(c.Clock*11));
+            if (c.PoseNow==Pose.Paw) glow*=(float)(1-c.Progress);
+            float wing=(float)(2.2+4*Math.Abs(Math.Cos(c.Clock*32)));
+            for (int r=23;r>=5;r-=3)
+                using (var halo=new SolidBrush(Color.FromArgb((int)(glow*(30-r)),210,255,124)))
+                    g.FillEllipse(halo,-r,-r,r*2,r*2);
+            using (var wings=new SolidBrush(Color.FromArgb((int)(glow*210),202,250,255)))
+            using (var core=new SolidBrush(Color.FromArgb((int)(glow*255),250,255,168)))
+            using (var body=new SolidBrush(Color.FromArgb((int)(glow*245),47,84,79)))
+            {
+                g.FillEllipse(wings,-10,-wing-3,10,wing);
+                g.FillEllipse(wings,0,-wing-3,10,wing);
+                g.FillEllipse(body,-3,-5,6,9);
+                g.FillEllipse(core,-4,-1,8,8);
+            }
+            g.Restore(state);
+        }
+
         internal void Draw(Graphics g,double x,double y,Cat c)
         {
-            if (!c.LongCoat)
+            int face=c.Face;
+            var state=g.Save();
+            try
             {
-                Art.Draw(g,x,y,c.Scale,c.Face,c.PoseNow,c.Clock,c.Age,c.Stride,c.Flight);
-                return;
+                if (c.Turn>0)
+                {
+                    g.TranslateTransform((float)x,(float)y);
+                    g.ScaleTransform(face,1);
+                    g.RotateTransform((float)(-90*c.Turn));
+                    face=1; x=y=0;
+                }
+                if (c.LongCoat) DrawFrame(g,x,y,c.Scale,face,c.PoseNow,Frame(c),c.Perched);
+                else Art.Draw(g,x,y,c.Scale,face,c.PoseNow,c.Clock,c.Age,c.Stride,c.Flight);
+                if (c.Toy) Firefly(g,x,y,c);
             }
-            DrawFrame(g,x,y,c.Scale,c.Face,c.PoseNow,Frame(c),c.Perched);
+            finally { g.Restore(state); }
         }
 
         internal void DrawFrame(Graphics g,double x,double y,double scale,int face,Pose pose,int frame,bool perched=false)

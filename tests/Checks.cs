@@ -298,6 +298,138 @@ namespace SillCat
                 Habits.Decode(new[]{"SC1 5 -1"}).Trust==0,"reject malformed memory safely");
         }
 
+        static readonly Rectangle panel=new Rectangle(350,240,550,452);
+        static readonly IntPtr firstWindow=new IntPtr(123);
+        static Cat AtWindow(int x=210,bool start=true)
+        {
+            var c=new Cat(area,1,9);
+            c.Resize(area,1,x);
+            c.SetWindow(firstWindow,panel);
+            if (start) c.VisitWindow();
+            return c;
+        }
+
+        static void WindowWalk()
+        {
+            var c=AtWindow();
+            Test(Until(c,Pose.Climb) && c.X==panel.Left && c.Face==1 && c.Turn==1,"grip left side after takeoff");
+            double y=c.Y;
+            Run(c,20);
+            Test(c.X==panel.Left && c.Y<y && c.Stride>0,"scaled vertical stride advances along the edge");
+            Test(Until(c,Pose.Land) && c.OnWindow && c.Turn==0 && c.Y==panel.Top,"pull up onto visible window frame");
+            Run(c,30);
+            double x=c.X;
+            Run(c,20);
+            Test(c.X>x && c.Y==panel.Top && c.PoseNow==Pose.Walk,"walk along window independently of icons");
+            var moved=new Rectangle(404,287,550,411);
+            x=c.X;
+            c.SetWindow(firstWindow,moved);
+            Test(c.X==x+54 && c.Y==287,"attached paws follow translation of the same frame");
+            c.SetWindow(firstWindow,new Rectangle(400,280,320,410));
+            Run(c,120);
+            Test(c.OnWindow && c.X<=610 && c.X>=510 && c.Y==280,"resizing clamps both feet and walking destination");
+            c.Rest(true); Run(c,620); c.Pin();
+            Test(c.PoseNow==Pose.Nap && c.Bed==null && !c.CanChooseSpot,"transient window cannot teach or pin a bed");
+            c.SetWindow(IntPtr.Zero,Rectangle.Empty);
+            Test(Until(c,Pose.Land) && !c.Visiting && c.Y==area.Bottom,"minimizing or closing releases support");
+            c=AtWindow(1080);
+            Test(Until(c,Pose.Climb) && c.X==panel.Right && c.Face==-1,"right edge uses a mirrored climb");
+            c.SetWindow(new IntPtr(321),panel);
+            Test(Until(c,Pose.Land) && !c.Visiting && c.Y==area.Bottom,"same rectangle with different window never inherits rider");
+            c=AtWindow();
+            c.SetWindow(firstWindow,moved);
+            Test(!c.Visiting && c.Y==area.Bottom && c.PoseNow==Pose.Watch,"cancel approach on frame change");
+            c=AtWindow(); Until(c,Pose.Leap);
+            c.SetWindow(IntPtr.Zero,Rectangle.Empty);
+            Test(Until(c,Pose.Land) && c.Turn==0 && c.Y==area.Bottom,"lost support during spring disarms rotation");
+            c=AtWindow(280,false);
+            c.SetWindow(firstWindow,new Rectangle(410,540,460,170));
+            c.VisitWindow();
+            Test(Until(c,Pose.Land) && c.OnWindow && c.Y==540,"jump straight onto low sill");
+            c=AtWindow(180,false);
+            c.SetWindow(firstWindow,new Rectangle(280,50,360,600));
+            Test(!c.HasWindow,"reject a window with no headroom");
+            c.SetWindow(firstWindow,new Rectangle(250,215,100,380));
+            Test(!c.HasWindow,"ignore narrow and partial edges");
+            c.SetWindow(firstWindow,new Rectangle(390,191,460,110));
+            Test(!c.CanVisit,"cannot cling to empty space below a floating window");
+            c.SetWindow(firstWindow,panel);
+            c.Carry(680,235); c.Release();
+            Test(Until(c,Pose.Land) && c.Y==panel.Top && c.X==680 && c.OnWindow,"drag a cat onto the top border");
+            c.Carry(176,644); c.Release();
+            Test(Until(c,Pose.Land) && c.Y==area.Bottom && !c.Visiting,"dragging away detaches");
+            c=AtWindow(180,false); c.Pin(); c.VisitWindow();
+            Until(c,Pose.Land); c.ReturnHome();
+            Test(Until(c,Pose.Nap) && c.X==180 && c.Y==area.Bottom && !c.OnWindow,"leave a window to return to a saved floor bed");
+            c=AtWindow(200,false); c.ChangeCoat(false); c.VisitWindow();
+            Test(Until(c,Pose.Climb) && Until(c,Pose.Land) && c.OnWindow,"classic illustration climbs too");
+            c=AtWindow(230,false); Run(c,45);
+            Test(!c.Visiting && Until(c,Pose.Climb,350),"automatic exploration waits for a stable frame");
+            var monitor=new Rectangle(-1920,-220,1920,1080);
+            c.Resize(monitor,1.5,-1550);
+            c.SetWindow(firstWindow,new Rectangle(-1300,150,790,610)); c.VisitWindow();
+            Test(Until(c,Pose.Climb) && c.X==-1300 && Until(c,Pose.Land) && c.Y==150 && c.OnWindow,
+                "climb on negative-origin display at 150 percent");
+            c.Resize(area,1,350);
+            Test(!c.HasWindow && !c.OnWindow && c.Y==area.Bottom,"switching displays releases all window state");
+        }
+
+        static void Playtime()
+        {
+            var c=new Cat(area,1,2);
+            Point moving=new Point(710,655);
+            c.Pointer(moving,420,true);
+            Test(!c.Chasing,"single pointer sample does not trigger a chase");
+            c.Pointer(new Point(720,655),420,true);
+            double x=c.X;
+            Run(c,11);
+            Test(c.Chasing && c.PoseNow==Pose.Trot && c.X>x,"two nearby movements invite a trot");
+            c.Pointer(moving,420,false);
+            Test(!c.Chasing && c.PoseNow==Pose.Watch,"stop when pointer enters another application");
+            c=new Cat(area,1,2);
+            c.Pointer(moving,420,true); c.Pointer(moving,420,true); Run(c,31);
+            Test(!c.Chasing && c.PoseNow==Pose.Watch,"stationary pointer times out");
+            c=new Cat(area,1,2); c.Playful=false;
+            c.Pointer(moving,420,true); c.Pointer(moving,420,true);
+            Test(!c.Chasing,"respect disabled autonomous play");
+            c.Playful=true;
+            c.Pointer(moving,420,true); c.Pointer(moving,420,true);
+            c.Pointer(new Point(568,660),350,true);
+            Test(Until(c,Pose.Paw,22) && c.X<568 && !c.Chasing,"reach toward the pointer and stop short");
+            c=new Cat(area,1,2); c.Rest(true); c.Firefly();
+            c.Pointer(moving,320,true); c.Pointer(moving,320,true);
+            Test(!c.Chasing && !c.Toy && c.Quiet,"voluntary play cannot wake a sleeping cat");
+            c=new Cat(area,1,2); c.Firefly();
+            Test(c.Toy && c.PoseNow==Pose.Wiggle && c.Light.X>0,"firefly starts with a crouch and tail wiggle");
+            bool visible=true;
+            for (int i=0;i<45;i++)
+            {
+                if (c.Light.X<=120 || c.Light.X+23>Longhair.ToyWidth-Longhair.Pivot) visible=false;
+                c.Tick(1.0/60);
+            }
+            Test(visible,"light clears the muzzle and stays inside the animation surface");
+            Test(Until(c,Pose.Trot) && Until(c,Pose.Leap) && Until(c,Pose.Paw) &&
+                c.Toy && c.Y==area.Bottom,"chase, pounce and reach after landing");
+            Run(c,60);
+            Test(!c.Toy && !c.Chasing,"firefly fades and ordinary behavior resumes");
+            c=new Cat(area,1,2); c.Resize(area,1,1050); c.Firefly();
+            Test(c.Face==-1 && c.Light.X<0,"firefly leads toward the open side");
+            c.Carry(1020,600);
+            Test(!c.Toy && c.PoseNow==Pose.Carry,"drag cancels play");
+            c=new Cat(area,1,2); c.Firefly(); c.StopPlay();
+            Test(!c.Toy && c.PoseNow!=Pose.Wiggle,"cancel autonomous play immediately");
+            c=new Cat(area,1,8);
+            bool bow=false,toy=false,inside=true;
+            for(int i=0;i<42000;i++)
+            {
+                c.Tick(.033);
+                if (c.PoseNow==Pose.Bow) bow=true;
+                if (c.Toy) toy=true;
+                if (c.X<area.Left || c.X>=area.Right || c.Y<area.Top || c.Y>area.Bottom+.01) inside=false;
+            }
+            Test(bow && toy && inside,"standing stretches and spontaneous play occur without input");
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
@@ -330,7 +462,7 @@ namespace SillCat
                         n++;
                     }
                 }
-                Test(nonempty && n==338,"decode and draw every longhair frame");
+                Test(nonempty && n==438,"decode and draw every longhair frame");
                 Test(contact,"walk keeps paws on the baseline");
                 Test(boundary,"no fur below the contact plane");
                 g.Clear(Color.Transparent);
@@ -347,7 +479,8 @@ namespace SillCat
             using (var g=Graphics.FromImage(b))
             {
                 foreach (Pose pose in Enum.GetValues(typeof(Pose)))
-                if ((int)pose<10 || pose==Pose.Blink || pose==Pose.Flinch) for (int i=0;i<40;++i)
+                if ((int)pose<10 || pose==Pose.Blink || pose==Pose.Flinch ||
+                    pose==Pose.Trot || pose==Pose.Climb || pose==Pose.Wiggle) for (int i=0;i<40;++i)
                 {
                     g.Clear(Color.Transparent);
                     double phase=i/40.0;
@@ -363,7 +496,7 @@ namespace SillCat
                     }
                 }
             }
-            Test(opaque && clear,"render all 12 classic poses with per-pixel alpha");
+            Test(opaque && clear,"render all 15 classic poses with per-pixel alpha");
             Test(floor,"paw contact across 40 walk phases");
         }
 
@@ -393,6 +526,11 @@ namespace SillCat
                     var home=Entry(menu,"小窝与作息","Home and habits").DropDownItems;
                     Test(Entry(choices,"好奇","Curious").Checked && !Entry(home,"回窝打盹","Nap at home").Enabled,
                          "old preferences start with a curious cat and no pinned home");
+                    var play=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
+                    Test(!Entry(play,"沿窗口散步","Walk on windows").Checked &&
+                        Entry(play,"主动追逐和玩耍","Chase and play on its own").Checked,"new defaults leave window walking off");
+                    Entry(play,"沿窗口散步","Walk on windows").PerformClick();
+                    Entry(play,"主动追逐和玩耍","Chase and play on its own").PerformClick();
                     Entry(choices,"慢热","Shy").PerformClick();
                     Entry(home,"把这里设为小窝","Make this spot home").PerformClick();
                 }
@@ -407,6 +545,9 @@ namespace SillCat
                     var choices=Entry(menu,"性格","Personality").DropDownItems;
                     Test(Entry(choices,"慢热","Shy").Checked && Entry(home,"回窝打盹","Nap at home").Enabled,
                          "tray restores personality and saved home after reopening");
+                    var play=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
+                    Test(Entry(play,"沿窗口散步","Walk on windows").Checked &&
+                        !Entry(play,"主动追逐和玩耍","Chase and play on its own").Checked,"restore independent play and window settings");
                     Entry(home,"清除所有小窝与习惯","Forget all homes and habits").PerformClick();
                     Test(!form.Visible && Habits.Load(habits).Encode().Length==1 &&
                         Array.IndexOf(File.ReadAllLines(prefs),"temper=Shy")>=0,
@@ -446,6 +587,27 @@ namespace SillCat
                 Test(!form.Visible,"rebuild tray menu twice without showing UI");
                 for(int i=0;i<90;i++) { cat.Tick(.033); layer.Present(h,cat); }
                 Test(!form.Visible,"90 hidden UpdateLayeredWindow frames");
+                Rectangle bounds;
+                IntPtr id=Windows.FrontFrame(h,Screen.PrimaryScreen.WorkingArea,out bounds);
+                Test(id!=h && (id==IntPtr.Zero || !bounds.IsEmpty),"native frame probe returns bounds or no eligible window");
+                bool upright=false,across=false;
+                cat.Resize(area,.72,254); cat.SetWindow(firstWindow,panel); cat.VisitWindow();
+                for(int i=0;i<200;i++)
+                {
+                    cat.Tick(.033); layer.Present(h,cat);
+                    if (cat.PoseNow==Pose.Climb) upright=true;
+                    if (cat.OnWindow && cat.PoseNow==Pose.Walk) across=true;
+                }
+                Test(!form.Visible && upright && across,"present rotated and horizontal frames on a hidden layered window");
+                cat.Resize(area,.72,1100);
+                cat.Firefly();
+                bool pounced=false;
+                for(int i=0;i<135;i++)
+                {
+                    cat.Tick(.033); layer.Present(h,cat);
+                    if (cat.Toy && cat.PoseNow==Pose.Leap) pounced=true;
+                }
+                Test(!form.Visible && pounced && !cat.Toy,"left-facing toy expands and releases its transparent surface");
             }
         }
         [STAThread]
@@ -458,6 +620,8 @@ namespace SillCat
                 NarrowLedges();
                 Homes();
                 Personality();
+                WindowWalk();
+                Playtime();
                 Artwork();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();
