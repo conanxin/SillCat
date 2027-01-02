@@ -17,6 +17,9 @@ namespace SillCat
         {
             switch (pose)
             {
+                case Pose.Box: return 64;
+                case Pose.Eat: return 48;
+                case Pose.Wand: return 32;
                 case Pose.Gaze: return 45;
                 case Pose.Yawn: case Pose.Nuzzle: case Pose.Walk: return 32;
                 case Pose.Bow: return 28;
@@ -40,6 +43,7 @@ namespace SillCat
             switch (c.PoseNow)
             {
                 case Pose.Trot: case Pose.Climb: case Pose.Walk: return (int)(c.Stride*n)%n;
+                case Pose.Wand: return (int)(c.Swat*(n-1)+.5);
                 case Pose.Gaze: return c.GazeFrame;
                 case Pose.Watch: return (int)(c.Age*8)%n;
                 case Pose.Sprawl: return (int)(c.Age*6)%n;
@@ -138,8 +142,10 @@ namespace SillCat
                     g.RotateTransform((float)(-90*c.Turn));
                     face=1; x=y=0;
                 }
+                if (c.HasProp) Props.Paint(g,x,y,c,false);
                 if (c.UsesSheets) DrawFrame(g,x,y,c.Scale,face,c.PoseNow,Frame(c),c.Perched,c.Appearance,c.TailFrame);
                 else Art.Draw(g,x,y,c.Scale,face,c.PoseNow,c.Clock,c.Age,c.Stride,c.Flight);
+                if (c.HasProp) Props.Paint(g,x,y,c,true);
                 if (c.Toy) Firefly(g,x,y,c);
             }
             finally { g.Restore(state); }

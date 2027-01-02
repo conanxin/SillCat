@@ -189,6 +189,57 @@ Rig pose(const string &name,float t){
         r.paws[2].x+=54*k;r.paws[3].x+=41*k;
         r.flick=3*bump((t-.86f)*15);return r;
     }
+    if(name=="Eat"){
+        // Keep the front toes behind the bowl. Lower the shoulders and flex
+        // the neck before making four small bites above the rim.
+        r=sitting();
+        float k=ramp(.04f,.24f,t)*ramp(.94f,.77f,t);
+        float chew=sinf(tau*4*sat((t-.23f)/.54f))*k;
+        r.hip.x+=3*k;r.chest=r.chest+V{16,16,0}*k;
+        r.head=mix(r.head,V{244+chew*2,108+chew*4,7},k);
+        r.yaw+=.4f*k;r.pitch+=.94f*k+.05f*chew;
+        r.roll=.09f*wave*k;
+        r.blink=k*(.52f+.48f*chew)+bump((t-.9f)*28);
+        r.tongue=k*sat(chew)+bump((t-.89f)*25);
+        r.tailEnd.y-=17*sinf(pi*t)+7*wave;r.flick=3*chew;
+        r.paws[3].x+=12*k;r.wave=.65f*k;
+        return r;
+    }
+    if(name=="Wand"){
+        // One swat. The player chooses when to start it as the lure swings by.
+        r=sitting();
+        float k=ramp(.05f,.42f,t)*ramp(.96f,.58f,t);
+        float reach=ramp(.14f,.43f,t)*ramp(.91f,.55f,t);
+        r.head=r.head+V{15*k,-4*k,-2*k};r.yaw+=.57f*k;
+        r.pitch-=.24f*k;r.flick=5*bump((t-.51f)*16);
+        r.blink=.8f*bump((t-.56f)*12);r.chest.x+=14*k;
+        r.paws[3]=mix(r.paws[3],V{265,61-8*wave,28},reach);
+        r.paws[3].y-=26*sinf(pi*reach);r.wave=reach;
+        r.tailB.y-=9*k;r.tailEnd.y-=32*k;
+        return r;
+    }
+    if(name=="Box"){
+        // Tuck once, pop up, duck below the rim and peek out the other way.
+        r=sitting();
+        float inside=ramp(.02f,.19f,t)*ramp(.98f,.83f,t);
+        float first=ramp(.22f,.32f,t)*ramp(.54f,.46f,t);
+        float second=ramp(.58f,.68f,t)*ramp(.88f,.81f,t);
+        float open=first+second;
+        float turn=.47f*first-.52f*second;
+        float bob=2*sinf(tau*3*t);
+        r.hip=mix(r.hip,{144,132,0},inside);
+        r.chest=mix(r.chest,{175,128-42*open+bob,6},inside);
+        r.head=mix(r.head,{172+turn*21,130-65*open+bob,14},inside);
+        r.pitch=mix(r.pitch,.37f-.45f*open,inside);r.yaw=mix(r.yaw,turn,inside);
+        r.roll=open*.15f*wave;
+        r.blink=inside*(1-open)+bump((t-.405f)*40)+bump((t-.744f)*42);
+        r.flick=6*bump((t-.36f)*24)-4*bump((t-.79f)*30);
+        r.tailB.y-=inside*(22+23*wave);r.tailEnd.y-=inside*(56+33*wave);
+        r.paws[2]=mix(r.paws[2],{154,94,37},first);
+        r.paws[3]=mix(r.paws[3],{194,94,39},second);
+        r.wave=second;
+        return r;
+    }
     if(name=="Gaze"){
         // Nine directions across the desktop, five elevations. Eye motion
         // leads the neck at each end of its comfortable range.

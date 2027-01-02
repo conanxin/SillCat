@@ -1,14 +1,27 @@
-SillCat 0.6.0  |  窗台猫
+SillCat 0.7.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
 先从通知区域退出旧版，再解压并双击 SillCat.exe。旧设置和小窝会保留。
 按 Win+D 看桌面。右键猫或通知区域的小猫图标可以打开菜单。
 
 给猫找个伴
-  右键选“猫伙伴 → 英短蓝猫”。再次打开“猫伙伴”，选“碰一碰鼻子”
-  或“一起晒太阳”。两只猫都可以独立拖动、抚摸。返回“单猫模式”
-  就能收起伙伴。主猫需要使用写实外观，两只猫都要有活动空间。
-  小窝、性格和窗沿散步由主猫使用。伙伴的习惯只保留到本次运行结束。
+  右键选“猫伙伴 → 英短蓝猫”，再选“猫伙伴 → 互相追逐”。
+  两只猫到头后交换领跑位置。也可以让它们碰鼻子、一起晒太阳。
+  主猫需使用写实外观。追逐变灰时，等它们落地、结束玩具互动或回窝，
+  叫醒持续打盹的猫，或调小尺寸给它们留出跑动空间。
+
+两只猫各有自己的窝
+  把两只猫拖到不同的文件夹上，落稳后分别打开“小窝与作息”和
+  “猫伙伴 → 伙伴的小窝”，选“把这里设为小窝”。两只猫可以分别回窝。
+  在“猫伙伴 → 伙伴的性格”里选好奇、慢热或慵懒。回到“单猫模式”
+  再请回伙伴，偏好仍保留。“只清除伙伴的记忆”不影响主猫。
+  “清除所有小窝与习惯”会清除两只猫的记录。窗沿散步仅限主猫。
+
+照料与玩具
+  为主猫打开“照料与玩具”，为伙伴打开“猫伙伴 → 照料与玩具”。
+  选“喂点鱼干”看它吃饭。选“逗猫棒”后，在猫前爪上方移动鼠标。
+  选“钻进纸箱”，等它藏好后轻点纸箱。各自常玩的活动会标为“最爱”。
+  连续选两次后，猫有时会主动重玩。关闭“主动追逐和玩耍”即可停用。
 
 看它抬头
   在猫的上方缓慢移动鼠标，或选“小动作 → 打哈欠 / 挠挠耳朵 / 晒太阳”。
@@ -50,7 +63,11 @@ Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the 
 Right-click the cat or tray icon. Under Appearance, try Ginger longhair, British Blue
 or Seal bicolor Ragdoll. Choose Actions > Listen, Turn around or Nap on one side.
 You can switch between these three coats without waking the cat.
-Choose Companion > British Blue, then Touch noses or Bask together.
+Choose Companion > British Blue, then Chase each other, Touch noses or Bask together.
+Companion personality and Companion home are saved separately. Select Make this spot
+home for each cat after dragging them to separate folders.
+Try Care and toys for the main cat, or Companion > Care and toys for the other.
+Move the pointer above the paws with Feather wand or click the box while the cat hides.
 Choose One cat to go back. Pet or drag either cat. Move the pointer above a cat
 to catch its gaze. Toggle Follow local time or Follow pointer with eyes in Play and windows.
 Try Yawn, Scratch an ear or Bask in the sun from Actions.

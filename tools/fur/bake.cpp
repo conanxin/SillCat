@@ -100,7 +100,8 @@ const vector<Clip> clips={
     {"Pivot",24,false},{"Uncurl",16,false},{"Sprawl",24,true},
     {"Listen",24,false},{"Swish",24,true},
     {"Gaze",45,false},{"Yawn",32,false},{"Scratch",40,false},
-    {"Bask",40,false},{"Nuzzle",32,false}
+    {"Bask",40,false},{"Nuzzle",32,false},
+    {"Eat",48,false},{"Wand",32,false},{"Box",64,false}
 };
 void bake(Clip c,string out,Breed breed){
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;
@@ -140,6 +141,7 @@ int main(int argc,char **args){
         string out="assets/"+item.first;
         filesystem::create_directories(out);
         for(auto &clip:clips)if(argc==1||string(args[1])=="all"||clip.name==args[1]||
+            (string(args[1])=="toys" && (clip.name=="Eat" || clip.name=="Wand" || clip.name=="Box")) ||
             (string(args[1])=="daily" && (clip.name=="Yawn" || clip.name=="Gaze" || clip.name=="Bask" ||
                 clip.name=="Scratch" || clip.name=="Nuzzle"))){
             any=true;bake(clip,out,item.second);

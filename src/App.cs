@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.6.0.0")]
-[assembly: AssemblyFileVersion("0.6.0.0")]
+[assembly: AssemblyVersion("0.7.0.0")]
+[assembly: AssemblyFileVersion("0.7.0.0")]
 
 namespace SillCat
 {
@@ -37,7 +37,9 @@ namespace SillCat
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         readonly Stopwatch time = Stopwatch.StartNew();
         readonly bool zh = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
-        readonly string prefs, habits;
+        readonly string prefs, habits, buddyHabits;
+        readonly Habits buddyMemory;
+        Temper buddyTemper;
         Temper personality;
         double nextSave;
         bool sampled, walkWindows, playful=true;
@@ -60,6 +62,8 @@ namespace SillCat
                 Environment.SpecialFolder.LocalApplicationData),"SillCat");
             prefs=Path.Combine(directory,"settings.txt");
             habits=Path.Combine(directory,"habits.txt");
+            buddyHabits=Path.Combine(directory,"companion-habits.txt");
+            buddyMemory=Habits.Load(buddyHabits);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -144,6 +148,8 @@ namespace SillCat
                     if (line=="coat=blue") coat=Look.Blue;
                     if (line=="coat=ragdoll") coat=Look.Ragdoll;
                     if (line=="coat=ginger") coat=Look.Ginger;
+                    if (line=="buddyTemper=Shy") buddyTemper=Temper.Shy;
+                    if (line=="buddyTemper=Sleepy") buddyTemper=Temper.Sleepy;
                     if (line=="temper=Shy") personality=Temper.Shy;
                     if (line=="temper=Sleepy") personality=Temper.Sleepy;
                     if (line=="size=0") size=0;
@@ -164,6 +170,7 @@ namespace SillCat
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
                 File.WriteAllLines(prefs,new string[]{ "coat="+coat.ToString().ToLowerInvariant(), "size="+size, "climb="+(climbing?1:0),
                     "top="+(top?1:0), "through="+(through?1:0), "temper="+personality,
+                    "buddyTemper="+buddyTemper,
                     "buddy="+(companionLook.HasValue?companionLook.Value.ToString().ToLowerInvariant():"off"),
                     "gaze="+(gaze?1:0),"rhythm="+(rhythm?1:0),
                     "windows="+(walkWindows?1:0), "play="+(playful?1:0) });
@@ -275,6 +282,8 @@ namespace SillCat
             {
                 cat.Forget();
                 if (buddy!=null) buddy.Forget();
+                else buddyMemory.Clear();
+                buddyMemory.Save(buddyHabits);
                 cat.Memory.Save(habits);
             },false);
         }
@@ -305,6 +314,7 @@ namespace SillCat
                 Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
                 Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
             }
+            if (cat.UsesSheets) MakeCareMenu(items,cat);
             MakeCompanionMenu(items);
             MakePlayMenu(items);
             MakeHabitsMenu(items);
@@ -447,9 +457,10 @@ namespace SillCat
         {
             double now=time.Elapsed.TotalSeconds, dt=Cat.Limit(now-last,0,.09);
             last=now;
-            if (cat.Memory.Dirty && now>=nextSave)
+            if ((cat.Memory.Dirty || buddyMemory.Dirty) && now>=nextSave)
             {
                 cat.Memory.Save(habits);
+                buddyMemory.Save(buddyHabits);
                 nextSave=now+5;
             }
             if (hidden) { sampled=false; timer.Interval=300; return; }
@@ -580,6 +591,7 @@ namespace SillCat
                 timer.Dispose();
                 if (companion!=null) companion.Dispose();
                 if (cat!=null) cat.Memory.Save(habits);
+                if (buddyMemory!=null) buddyMemory.Save(buddyHabits);
                 tray.Visible=false;
                 tray.Dispose();
                 menu.Dispose();

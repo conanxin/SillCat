@@ -12,7 +12,7 @@ namespace SillCat
         internal bool Playful { get; set; }
         internal bool Chasing { get { return game==Game.Pointer; } }
         internal bool Toy { get { return game==Game.Firefly || game==Game.Pounce || game==Game.Catch; } }
-        internal bool CanPlay { get { return !Meeting && CanInterrupt && !Visiting && !Perched &&
+        internal bool CanPlay { get { return !Meeting && !BusyWithProp && CanInterrupt && !Visiting && !Perched &&
             Y==Area.Bottom && !Returning && !Quiet && game==Game.None; } }
         internal void StopPlay()
         {
@@ -28,6 +28,11 @@ namespace SillCat
         internal void Pointer(Point cursor,double speed,bool available)
         {
             double dx=(cursor.X-X)/Scale,dy=(Y-cursor.Y)/Scale;
+            if (PlayingWand)
+            {
+                GuideWand(dx,dy,available && Area.Contains(cursor));
+                return;
+            }
             if (!available || !Area.Contains(cursor) || Meeting || dy< -55 || dy>280 || Math.Abs(dx)>424)
             {
                 EndLook();

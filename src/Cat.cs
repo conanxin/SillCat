@@ -8,7 +8,7 @@ namespace SillCat
     internal enum Pose { Walk, Watch, Wash, Nap, Paw, Love, Gather, Leap, Land, Carry,
                          Aim, Groom, Stretch, Roll, Settle, Lie, Rise, Wake, Blink, Flinch,
                          Trot, Climb, Wiggle, Bow, Pivot, Listen, Swish, Uncurl, Sprawl, CurlBack,
-                         Yawn, Scratch, Bask, Gaze, Nuzzle }
+                         Yawn, Scratch, Bask, Gaze, Nuzzle, Eat, Wand, Box }
 
     // Physical desktop pixels, including negative coordinates on secondary displays.
     // (X, Y) is the point between the paws, independent of direction and art scale.
@@ -37,7 +37,7 @@ namespace SillCat
         Pose afterSit;
         double afterSeconds;
         internal bool CanInterrupt { get { return PoseNow!=Pose.Carry && PoseNow!=Pose.Leap && PoseNow!=Pose.Climb; } }
-        bool Seated { get { return PoseNow==Pose.Gaze || PoseNow==Pose.Yawn || PoseNow==Pose.Scratch ||
+        bool Seated { get { return HasProp || PoseNow==Pose.Gaze || PoseNow==Pose.Yawn || PoseNow==Pose.Scratch ||
                                   PoseNow==Pose.Bask || PoseNow==Pose.Watch || PoseNow==Pose.Listen || PoseNow==Pose.Wash ||
                                   PoseNow==Pose.Groom || PoseNow==Pose.Blink ||
                                   PoseNow==Pose.Flinch || PoseNow==Pose.Paw || PoseNow==Pose.Love; } }
@@ -122,6 +122,7 @@ namespace SillCat
             PoseNow = pose;
             Age = 0;
             until = seconds;
+            if (pose==Pose.Wand) StartWand();
         }
 
         void Walk(double x, Point? destination)
@@ -146,7 +147,7 @@ namespace SillCat
             Point? pick = null;
             foreach (Point step in Steps)
             {
-                if (!Reach(X,Y,step,fromFloor)) continue;
+                if (Occupied(step) || !Reach(X,Y,step,fromFloor)) continue;
                 if (rng.Next(++matches) == 0) pick = step;
             }
             return pick;
@@ -289,14 +290,21 @@ namespace SillCat
             Quiet=false;
             floorAction=null;
             if ((Perched || OnWindow) && (action==Pose.Stretch || action==Pose.Roll ||
-                                          action==Pose.Sprawl || action==Pose.Pivot))
+                                          action==Pose.Sprawl || action==Pose.Pivot ||
+                                          action==Pose.Eat || action==Pose.Wand || action==Pose.Box))
             {
                 floorAction=action;
                 if (PoseNow==Pose.Nap) WakeUp();
                 else LeaveStep();
                 return;
             }
-            if (action==Pose.Pivot)
+            if (action==Pose.Wand || action==Pose.Eat || action==Pose.Box)
+            {
+                if (action!=Pose.Box && (Face>0?Area.Right-X:X-Area.Left)<(action==Pose.Wand?191:126)*Scale)
+                    Face=X<Area.Left+Area.Width*.5?1:-1;
+                Relax(action,action==Pose.Eat?3.65:action==Pose.Wand?10:5.6);
+            }
+            else if (action==Pose.Pivot)
             {
                 if (Seated || Sleeping)
                 {
@@ -359,6 +367,11 @@ namespace SillCat
             floorAction=null;
             Returning=false;
             if (Clock>=nextBond && !Quiet) { Memory.Bond(); nextBond=Clock+3; }
+            if (PoseNow==Pose.Box && Progress>.2 && Progress<.88)
+            {
+                Age=until*.55;
+                return;
+            }
             Set(Pose.Love, 1.45);
         }
 
@@ -375,6 +388,7 @@ namespace SillCat
             }
             if (Playful && CanPlay && Clock>=nextPlay && Clock>8 && rng.Next(100)<PlayChance)
             {
+                if (RevisitFavorite()) return;
                 Firefly();
                 if (Toy) return;
             }
@@ -404,6 +418,10 @@ namespace SillCat
                 tailPhase=(tailPhase+dt*(.25+.05*Math.Sin(Clock*1.3)))%1;
             switch (PoseNow)
             {
+                case Pose.Wand:
+                    if (Age>=until) Set(Pose.Watch,1.2);
+                    else Swing(dt);
+                    return;
                 case Pose.Gaze: TrackEyes(dt); return;
                 case Pose.Nuzzle: return; // advanced together by Pair.Tick
                 case Pose.Carry: return;
@@ -411,7 +429,7 @@ namespace SillCat
                 case Pose.Wiggle:
                     if (Age>=until) Set(Pose.Trot,0);
                     return;
-                case Pose.Trot: Trot(dt); return;
+                case Pose.Trot: if (!Meeting) Trot(dt); return;
                 case Pose.Bow:
                     if (Age>=until) Explore();
                     return;

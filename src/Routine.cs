@@ -93,7 +93,7 @@ namespace SillCat
                 Point goalStep=queue.Dequeue();
                 if (Reach(X,Y,goalStep,!Perched)) return goalStep;
                 foreach (Point p in Steps)
-                    if (p.Y>goalStep.Y && Reach(p.X,p.Y,goalStep,false) && seen.Add(p)) queue.Enqueue(p);
+                    if (!Occupied(p) && p.Y>goalStep.Y && Reach(p.X,p.Y,goalStep,false) && seen.Add(p)) queue.Enqueue(p);
             }
             return null;
         }
@@ -127,6 +127,7 @@ namespace SillCat
             if (bed==null) { Returning=false; Set(Pose.Watch,1.5); return; }
             Point at=bed.In(Area);
             Point? ledge=bed.Ledge?Resolve(at):null;
+            if (ledge.HasValue && Occupied(ledge.Value)) ledge=null;
             if (ledge.HasValue)
             {
                 if (home==ledge) { Sleep(false); return; }

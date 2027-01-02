@@ -651,6 +651,186 @@ namespace SillCat
             Test(!new Cat.Pair(a,b).CanMeet,"insufficient horizontal room disables the greeting");
         }
 
+        static void Toys()
+        {
+            var c=new Cat(area,1,12);
+            c.Offer(Pose.Eat);
+            Test(Until(c,Pose.Eat,36) && c.HasProp && !c.CanPlay,"bring a bowl after sitting down");
+            c.Firefly(); c.Pointer(new Point(573,664),320,true);
+            Test(c.PoseNow==Pose.Eat && !c.Toy,"the bowl cannot be interrupted by automatic play");
+            Run(c,110);
+            c.ChangeCoat(Look.Ragdoll);
+            Test(c.PoseNow==Pose.Eat && c.Progress>.46 && c.Progress<.56,"keep a half-eaten meal through a coat change");
+            Test(Until(c,Pose.Rise,130) && !c.HasProp,"put away the bowl after eating");
+            c.Offer(Pose.Wand);
+            Test(Until(c,Pose.Wand,40) && c.Wide,"reserve the feather wand surface");
+            bool inside=true;
+            for(int i=0;i<300;i++)
+            {
+                c.Tick(.016);
+                inside &= c.Lure.X>=60 && c.Lure.X<=159 && c.Lure.Y>=-122 && c.Lure.Y<=-51;
+            }
+            Test(inside && c.Hits>0,"a swat hits the free-swinging feather inside the drawing surface");
+            c.Face=-1;
+            for(int i=0;i<50;i++)
+            {
+                c.Pointer(new Point((int)c.X-146,645),212,true);
+                c.Tick(.02);
+            }
+            Test(c.Lure.X>141 && c.Lure.Y> -79,"guide the toy with a mirrored pointer");
+            c.Pointer(Point.Empty,0,false);
+            Run(c,260);
+            Test(!c.Wide && !c.HasProp,"put the wand away on timeout");
+            c.Resize(area,1,1148);
+            c.Offer(Pose.Wand);
+            Test(Until(c,Pose.Wand,30) && c.Face==-1,"face the open side for the wand");
+            c.Carry(502,413);
+            Test(!c.Wide && c.PoseNow==Pose.Carry,"drag clears the toy surface");
+            c.Resize(area,1,460);
+            c.Offer(Pose.Box);
+            Test(Until(c,Pose.Box,30),"climb into the box");
+            Run(c,238);
+            c.Pet();
+            Test(c.PoseNow==Pose.Box && Math.Abs(c.Progress-.55)<.01,"click a box to make the cat peek again");
+            Test(Until(c,Pose.Rise,175) && !c.HasProp,"leave the box");
+            c.Rest(true); Until(c,Pose.Nap); c.Offer(Pose.Wand);
+            Test(c.Quiet && c.Sleeping,"toys respect stay-asleep");
+            c.Rest(false); c.ChangeCoat(Look.Classic); c.Offer(Pose.Box);
+            Test(!c.HasProp && !c.CanOffer,"illustration does not request an unsupported toy");
+            c=AtWindow();
+            Until(c,Pose.Land);
+            c.Offer(Pose.Eat);
+            Test(Until(c,Pose.Eat,250) && c.Y==area.Bottom && !c.Visiting,"descend from a window for a meal");
+            c.Resize(area,1,500);
+            c.SetSteps(new[]{new Point(500,536)});
+            c.Carry(500,536); c.Release(); Until(c,Pose.Land); c.Offer(Pose.Box);
+            Test(Until(c,Pose.Box,230) && !c.Perched,"leave the icon before unfolding the box");
+            var old=Habits.Decode(new[]{"SC1 6 1 0 0 0 0 -1","0 4500 10000 0 10"});
+            old.Enjoy(Pose.Box); old.Enjoy(Pose.Box); old.Enjoy(Pose.Eat);
+            var saved=Habits.Decode(old.Encode());
+            Test(saved.Trust==6 && saved.Favorite(0).Pinned && saved.Bias(23)==-1 && saved.FavoriteActivity==Pose.Box,
+                "old habits retain home, trust and hourly bias with a new favorite");
+            for(int i=0;i<10;i++) saved.Enjoy(Pose.Wand);
+            Test(Habits.Decode(saved.Encode()).FavoriteActivity==Pose.Wand,"new choices can change a favorite");
+            saved.Clear();
+            Test(!saved.FavoriteActivity.HasValue && saved.Encode()[0].StartsWith("SC1 ") &&
+                !Habits.Decode(new[]{"SC2 3 0 0 0 0 0 0 0 13 0"}).FavoriteActivity.HasValue,
+                "reset preferences and reject corrupt toy scores");
+            c=new Cat(area,1,77);
+            c.Memory.Enjoy(Pose.Box);
+            c.Rest(true); Run(c,5500); c.Rest(false);
+            Test(!c.RevisitFavorite(),"one request cannot trigger autonomous play");
+            c.Memory.Enjoy(Pose.Box);
+            string before=c.Memory.Encode()[0];
+            c.Hour=23;
+            Test(!c.RevisitFavorite(),"quiet hours suppress favorite activities");
+            c.Hour=10; c.Playful=false;
+            Test(!c.RevisitFavorite(),"respect the automatic play switch");
+            c.Playful=true;
+            Test(c.RevisitFavorite() && Until(c,Pose.Box,40) && c.Memory.Encode()[0]==before,
+                "revisit a favorite without teaching it back to the cat");
+            c.Resize(area,1,480);
+            Test(!c.RevisitFavorite(),"favorite activity has its own cooldown");
+            bool spontaneous=false;
+            for (int i=0;i<18000 && !spontaneous;i++)
+            {
+                c.Tick(.05);
+                spontaneous=c.PoseNow==Pose.Box;
+            }
+            Test(spontaneous,"daytime play sometimes repeats a learned activity");
+        }
+
+        static void Footpaths()
+        {
+            var a=new Cat(area,1,18);
+            var b=new Cat(area,1,87);
+            a.Playful=b.Playful=false;
+            a.Resize(area,1,368); b.Resize(area,1,770);
+            b.Perform(Pose.Pivot);
+            var duo=new Cat.Pair(a,b);
+            double least=area.Width;
+            bool turned=false;
+            for(int i=0;i<150;i++)
+            {
+                duo.Tick(.033);
+                least=Math.Min(least,b.X-a.X);
+                turned |= a.PoseNow==Pose.Pivot;
+            }
+            Console.WriteLine("Minimum walk separation {0:0.0}, turned {1}",least,turned);
+            Test(least>=306 && turned,"opposing walkers turn before they cross");
+            a.Resize(area,1,253);b.Resize(area,1,661);
+            b.Rest(true);
+            for(int i=0;i<120;i++) duo.Tick(.03);
+            Test(b.X==661 && b.Quiet && a.X<357,"yield without shifting a sleeping partner");
+            a.Resize(area,1,1050); a.Pin(); a.Resize(area,1,190); a.ReturnHome();
+            bool over=false;
+            for(int i=0;i<950 && a.PoseNow!=Pose.Nap;i++)
+            {
+                duo.Tick(.03);
+                if (a.PoseNow==Pose.Leap && Math.Abs(a.X-b.X)<24 && a.Y<area.Bottom-160) over=true;
+            }
+            Test(over && b.Quiet && a.Sleeping && Math.Abs(a.X-1050)<=1,"vault the sleeper and still reach a distant home");
+            a.Rest(false); b.Rest(false);
+            a.Resize(area,1,380); b.Resize(area,1,859);
+            var step=new Point(703,542);
+            a.SetSteps(new[]{step}); b.SetSteps(new[]{step});
+            b.Carry(step.X,step.Y); b.Release(); Until(b,Pose.Land); b.Rest(true);
+            a.Explore();
+            bool shared=false;
+            for (int i=0;i<480;i++) { duo.Tick(.035); shared |= a.Perched; }
+            Test(!shared && b.Perched,"skip an occupied icon during free exploration");
+            var upper=new Point(738,377);
+            a.Resize(area,1,814); a.SetSteps(new[]{upper});
+            b.Rest(false); b.SetSteps(new[]{step,upper}); b.Explore();
+            a.Explore();
+            Test(b.Looking && !Until(a,Pose.Aim,5),"reserve a landing ledge while crouching on another icon");
+            duo.Detach();
+            a.Resize(area,1,400); a.SetSteps(new[]{step}); a.Explore();
+            Test(Until(a,Pose.Land,470) && a.Perched,"removing the buddy also releases its icon");
+            bool directions=true;
+            var neg=new Rectangle(-1880,-45,1880,1090);
+            foreach (double scale in new[]{.72,1.0,1.5})
+            foreach (bool reverse in new[]{false,true})
+            {
+                a=new Cat(neg,scale,11); b=new Cat(neg,scale,97);
+                a.Resize(neg,scale,reverse?-292:-1550);
+                b.Resize(neg,scale,reverse?-864:-983);
+                b.ChangeCoat(Look.Blue);
+                duo=new Cat.Pair(a,b);
+                bool right=false,left=false,pivot=false;
+                double sign=Math.Sign(b.X-a.X);
+                directions &= duo.Chase();
+                for(int i=0;i<1100 && duo.Active;i++)
+                {
+                    duo.Tick(.033);
+                    if(a.PoseNow==Pose.Trot)
+                    {
+                        left |= a.Face==-1; right |= a.Face==1;
+                        directions &= b.PoseNow==Pose.Trot && a.Face==b.Face &&
+                            (b.X-a.X)*sign>=285*scale && !a.Toy && !b.Toy;
+                    }
+                    pivot |= a.PoseNow==Pose.Pivot;
+                    directions &= a.X>=neg.Left && a.X<neg.Right && b.X>=neg.Left && b.X<neg.Right;
+                }
+                directions &= !duo.Active && left && right && pivot;
+            }
+            Test(directions,"both coats take the lead over two legs at three scales on a negative-origin screen");
+            a.Resize(area,1,235); b.Resize(area,1,550);
+            duo.Chase();
+            for (int i=0;i<330 && a.PoseNow!=Pose.Trot;i++) duo.Tick(.02);
+            Test(a.PoseNow==Pose.Trot && duo.Racing,"synchronized start for a chase");
+            a.Carry(400,320);
+            Test(!duo.Active && b.PoseNow!=Pose.Trot && !b.Meeting,"drag stops both runners without a stranded trot");
+            a.Resize(area,1,293); b.Resize(area,1,950);
+            a.Offer(Pose.Box); a.Firefly();
+            Test(a.BusyWithProp && !a.Toy && !duo.CanChase,"reserve a requested activity during the sit transition");
+            Until(a,Pose.Box);
+            Test(!duo.Chase(),"wait until the box is put away");
+            var small=new Rectangle(0,0,610,600);
+            a.Resize(small,1,200); b.Resize(small,1,410);
+            Test(duo.CanMeet && !duo.CanChase && !duo.Chase(),"short runway permits greetings only");
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
@@ -690,7 +870,7 @@ namespace SillCat
                         n++;
                     }
                 }
-                Test(n==2217,"decode and draw all 2217 frames across three coats");
+                Test(n==2649,"decode and draw all 2649 frames across three coats");
                 Test(contact,"walk keeps paws on the baseline");
                 Test(turnContact,"a paw stays planted throughout each turn");
                 Test(softEdge,"indexed sheets retain translucent fur edges");
@@ -835,9 +1015,46 @@ namespace SillCat
                         }
                         Test(touch && !win.Visible && !form.Visible,"touch noses in two hidden layered windows");
                     }
+                    var personality=Entry(friends,"伙伴的性格","Companion personality").DropDownItems;
+                    Entry(personality,"慵懒","Sleepy").PerformClick();
+                    var bed=Entry(friends,"伙伴的小窝","Companion home").DropDownItems;
+                    Entry(bed,"把这里设为小窝","Make this spot home").PerformClick();
+                    var toys=Entry(friends,"照料与玩具","Care and toys").DropDownItems;
+                    Entry(toys,"钻进纸箱","Cardboard box").PerformClick();
+                    Test(c.Personality==Temper.Sleepy && a.Personality==Temper.Shy && c.Bed!=null &&
+                        a.Bed==null && c.Memory.FavoriteActivity==Pose.Box && a.Memory.FavoriteActivity==null,
+                        "different personalities, toys and homes for both cats");
+                    for (int i=0;i<105;i++) { pair.Tick(.033); win.DrawPet(c); }
+                    Test(!win.Visible && c.PoseNow==Pose.Box,"render box and cat on a hidden companion surface");
+                    c.Pet();
                     Entry(friends,"单猫模式","One cat").PerformClick();
                     Test(win.IsDisposed && Array.IndexOf(File.ReadAllLines(prefs),"buddy=off")>=0,
                         "return to one cat and release the companion window");
+                }
+                using (var form=new PetWindow(root))
+                {
+                    rebuild.Invoke(form,null);
+                    var menu=((ContextMenuStrip)tray.GetValue(form)).Items;
+                    var friends=Entry(menu,"猫伙伴","Companion").DropDownItems;
+                    Entry(friends,"长毛橘猫","Ginger longhair").PerformClick();
+                    var c=(Cat)typeof(PetWindow).GetField("buddy",flags).GetValue(form);
+                    var a=(Cat)typeof(PetWindow).GetField("cat",flags).GetValue(form);
+                    Test(c.Personality==Temper.Sleepy && c.Bed!=null && c.Bed.Pinned && c.Memory.Trust==1 &&
+                        c.Memory.FavoriteActivity==Pose.Box && a.Memory.Trust==0 && a.Bed==null,
+                        "restore companion after quitting in single mode and changing its coat");
+                    a.Pin(); a.Pet();
+                    rebuild.Invoke(form,null);
+                    friends=Entry(menu,"猫伙伴","Companion").DropDownItems;
+                    var home=Entry(friends,"伙伴的小窝","Companion home").DropDownItems;
+                    Entry(home,"只清除伙伴的记忆","Forget companion habits only").PerformClick();
+                    Test(c.Bed==null && !c.Memory.FavoriteActivity.HasValue && a.Bed.Pinned && a.Memory.Trust==1,
+                        "clear companion without touching primary habits");
+                    c.Pin();
+                    Entry(friends,"单猫模式","One cat").PerformClick();
+                    var primary=Entry(menu,"小窝与作息","Home and habits").DropDownItems;
+                    Entry(primary,"清除所有小窝与习惯","Forget all homes and habits").PerformClick();
+                    Test(Habits.Load(Path.Combine(root,"companion-habits.txt")).Favorite(0)==null && a.Bed==null,
+                        "forget all also clears a dismissed companion");
                 }
             }
             finally { Directory.Delete(root,true); }
@@ -912,6 +1129,8 @@ namespace SillCat
                 NewMoves();
                 Daily();
                 Friends();
+                Toys();
+                Footpaths();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();
                 Console.WriteLine(passes+" checks passed");

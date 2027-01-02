@@ -12,7 +12,7 @@ namespace SillCat
     class Preview
     {
         const int W=960,H=540,Floor=482,Fps=25;
-        const double Scale=1.43;
+        const double Scale=1.10;
         static readonly Rectangle area = new Rectangle(0,0,W,Floor);
         static Color C(int rgb) { return Color.FromArgb(unchecked((int)0xff000000)|rgb); }
         static void Box(Graphics g,int rgb,int x,int y,int w,int h,int r)
@@ -50,7 +50,7 @@ namespace SillCat
             using(var sky=new LinearGradientBrush(area,C(0xffdeb0),C(0xfba580),90))
             {
                 sky.InterpolationColors=new ColorBlend {
-                    Colors=new[]{C(0xffeacc),C(0xffdbab),C(0xffb286),C(0xe4a783)},
+                    Colors=new[]{C(0xf5edde),C(0xffe3c2),C(0xfabfa4),C(0xc3c4bc)},
                     Positions=new float[]{0,.32f,.58f,1}};
                 g.FillRectangle(sky,area);
             }
@@ -81,7 +81,7 @@ namespace SillCat
                 new int[]{244,262,273,295,294,285,263,271,249,266,279,274,250,237,209,195,189},
                 new int[]{276,301,329,342,355,336,331,302,292,310,312,291,305,290,264,236,223},
                 new int[]{367,372,398,394,391,380,374,360,337,351,338,320,322,305,315,308,285}};
-            int[] colors={0xe8a27c,0xc07c67,0x905d5d,0x584359,0x332f45};
+            int[] colors={0xe5a98b,0xbd8980,0x897788,0x46566c,0x243d50};
             for(int j=0;j<levels.Length;j++)
             {
                 Point[] ridge=new Point[17];
@@ -127,10 +127,9 @@ namespace SillCat
 
         static void Caption(Graphics g,int chapter)
         {
-            string[] names={"看这里","打个哈欠","耳朵有点痒","来打个招呼","一起晒太阳","午后时光"};
-            string[] labels={"FOLLOW","YAWN","SCRATCH","TOUCH NOSES","SUNBATH","AFTERNOON"};
-            string[] notes={"在猫的上方慢慢移动鼠标。","刚睡醒，眼睛还睁不开。","后爪抬起来，轻轻挠几下。",
-                "等你走近了，再碰一碰鼻子。","两只猫，分一片阳光。","一只竖起耳朵，另一只又困了。"};
+            string[] names={"换你来追我","开饭了","逗猫棒","纸箱里有谁","各回各的小窝"};
+            string[] labels={"CHASE","SNACK","FEATHER","HIDEAWAY","HOME"};
+            string[] notes={"到头一起转身，换一只领跑。","一小碗鱼干，慢慢吃。","在猫爪前移动鼠标，逗它来扑。","轻点纸箱，猫又会探出头来。","两只猫各自记得最喜欢的位置。"};
             using(var f=new Font("Segoe UI",15,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var h=new Font("Microsoft YaHei UI",38,FontStyle.Bold,GraphicsUnit.Pixel))
             using(var p=new Font("Microsoft YaHei UI",20,FontStyle.Regular,GraphicsUnit.Pixel))
@@ -138,10 +137,10 @@ namespace SillCat
             using(var ink=new SolidBrush(C(0x282a37)))
             using(var muted=new SolidBrush(C(0x593931)))
             {
-                g.DrawString("SILLCAT     0.6       /       0"+(chapter+1)+"    "+labels[chapter],f,amber,321,28);
+                g.DrawString("SILLCAT     0.7       /       0"+(chapter+1)+"    "+labels[chapter],f,amber,321,28);
                 g.DrawString(names[chapter],h,ink,318,54);
                 g.DrawString(notes[chapter],p,muted,320,113);
-                for(int i=0;i<6;i++) Box(g,i==chapter?0x93412f:0xdeaa85,323+35*i,158,28,3,3);
+                for(int i=0;i<5;i++) Box(g,i==chapter?0x93412f:0xdeaa85,323+35*i,158,28,3,3);
             }
         }
         static void Cursor(Graphics g,Point pos)
@@ -157,14 +156,14 @@ namespace SillCat
         static void Main()
         {
             var cat=new Cat(area,Scale,42);
-            cat.Resize(area,Scale,288);
-            cat.Playful=false;
             var other=new Cat(area,Scale,103);
-            other.Resize(area,Scale,738);
+            cat.Resize(area,Scale,190);
+            other.Resize(area,Scale,190+286*Scale);
             other.ChangeCoat(Look.Blue);
-            other.Face=-1;
-            other.Playful=false;
+            cat.Playful=other.Playful=false;
             var pair=new Cat.Pair(cat,other);
+            if (!pair.Chase()) throw new Exception("Cannot run together");
+            Point l=new Point(235,344),r=new Point(730,344);
             Directory.CreateDirectory("build/frames");
             using(var art=new Longhair())
             using(var second=new Longhair())
@@ -176,34 +175,54 @@ namespace SillCat
                 g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 var seen=new System.Collections.Generic.HashSet<Pose>();
-                bool contact=false,basking=false;
-                int min=44,max=0;
-                for(int i=0;i<20*Fps;i++)
+                bool hit=false;
+                for(int i=0;i<25*Fps;i++)
                 {
-                    var cursor=new Point((int)(cat.X+50+221*Math.Sin(i*.076-1.6)),(int)(238+30*Math.Cos(i*.136)));
-                    if (i<84) cat.Pointer(cursor,225,true);
-                    if (i==84) cat.Perform(Pose.Yawn);
-                    if (i==140) cat.Perform(Pose.Scratch);
-                    if (i==202 && !pair.Meet(true)) throw new Exception("Cannot meet");
-                    if (i==359) other.ChangeCoat(Look.Ragdoll);
-                    if (i==445) { cat.Perform(Pose.Listen); other.Perform(Pose.Yawn); }
-                    if (i>=202) pair.Tick(1.0/Fps);
+                    if (i==110)
+                    {
+                        if (pair.Active) throw new Exception("Incomplete race");
+                        cat.Resize(area,1.62,445);
+                        cat.Offer(Pose.Eat);
+                    }
+                    if (i==208) { cat.ChangeCoat(Look.Blue); cat.Offer(Pose.Wand); }
+                    if (i==342) { cat.ChangeCoat(Look.Ragdoll); cat.Offer(Pose.Box); }
+                    if (i==490)
+                    {
+                        cat.Resize(area,1.14,364);
+                        other.Resize(area,1.14,633);
+                        cat.Face=-1;
+                        cat.ChangeCoat(Look.Ginger);
+                        other.ChangeCoat(Look.Ragdoll);
+                        cat.SetSteps(new[]{l,r});
+                        other.SetSteps(new[]{l,r});
+                        cat.Memory.Remember(0,area,l.X,l.Y,true,true);
+                        other.Memory.Remember(0,area,r.X,r.Y,true,true);
+                        cat.ReturnHome();
+                        other.ReturnHome();
+                    }
+                    double beat=(i-208)*.112;
+                    var cursor=new Point((int)(cat.X+cat.Scale*(102+36*Math.Cos(beat))),
+                        (int)(Floor-cat.Scale*(95+15*Math.Sin(beat))));
+                    bool wand=i>=208 && i<342;
+                    bool both=i<110 || i>=490;
+                    if (wand) cat.Pointer(cursor,200,true);
+                    if (both) pair.Tick(1.0/Fps);
                     else cat.Tick(1.0/Fps);
                     if (seen.Add(cat.PoseNow))
                         Console.WriteLine("{0} {1} ({2:0},{3:0})",i,cat.PoseNow,cat.X,cat.Y);
-                    if (cat.PoseNow==Pose.Gaze) { min=Math.Min(min,cat.GazeFrame%9); max=Math.Max(max,cat.GazeFrame%9); }
-                    contact |= cat.PoseNow==Pose.Nuzzle && other.PoseNow==Pose.Nuzzle && cat.Progress>.45;
-                    basking |= cat.PoseNow==Pose.Bask && other.PoseNow==Pose.Bask;
+                    hit |= wand && cat.Hits>0;
                     g.DrawImageUnscaled(bg,0,0);
-                    Caption(g,i<84?0:i<140?1:i<202?2:i<285?3:i<445?4:5);
+                    Caption(g,i<110?0:i<208?1:i<342?2:i<490?3:4);
+                    if (i>=490) { Folder(g,l.X,l.Y,80); Folder(g,r.X,r.Y,80); }
                     art.Draw(g,cat.X,cat.Y,cat);
-                    if (i>=202) second.Draw(g,other.X,other.Y,other);
-                    if (i<84) Cursor(g,cursor);
+                    if (both) second.Draw(g,other.X,other.Y,other);
+                    if (wand) Cursor(g,cursor);
                     b.Save("build/frames/"+i.ToString("0000")+".png",ImageFormat.Png);
                 }
-                foreach(Pose expected in new[]{Pose.Gaze,Pose.Yawn,Pose.Scratch,Pose.Nuzzle,Pose.Bask,Pose.Listen})
-                    if (!seen.Contains(expected))throw new Exception("Missing action "+expected);
-                if (!contact || !basking || min>1 || max<7) throw new Exception("Story incomplete");
+                foreach(Pose expected in new[]{Pose.Trot,Pose.Pivot,Pose.Eat,Pose.Wand,Pose.Box,Pose.Leap,Pose.Nap})
+                    if (!seen.Contains(expected)) throw new Exception("Missing action "+expected);
+                if (!hit || !cat.Sleeping || !other.Sleeping || !cat.Perched || !other.Perched)
+                    throw new Exception("Story incomplete");
             }
         }
     }

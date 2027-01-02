@@ -12,12 +12,12 @@ function Invoke-Compiler {
 Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Force -Path build | Out-Null
-    Invoke-Compiler '/out:build\Badge.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Daily.cs' 'src\Pair.cs' 'src\Art.cs' 'scripts\Badge.cs'
+    Invoke-Compiler '/out:build\Badge.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Daily.cs' 'src\Pair.cs' 'src\Care.cs' 'src\Art.cs' 'scripts\Badge.cs'
     & .\build\Badge.exe
     if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed.' }
     $clips = @(foreach ($look in 'ginger','blue','ragdoll') {
         $sheets = @(Get-ChildItem -LiteralPath "assets\$look" -Filter '*.png' -File)
-        if ($sheets.Count -ne 35) { throw "Expected 35 animation sheets for $look." }
+        if ($sheets.Count -ne 38) { throw "Expected 38 animation sheets for $look." }
         foreach ($sheet in $sheets) {
             "/resource:assets\$look\$($sheet.Name),SillCat.$look.$($sheet.Name)"
         }
@@ -30,7 +30,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
     }
     if ($Preview) {
-        Invoke-Compiler @clips '/out:build\Preview.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Daily.cs' 'src\Pair.cs' 'src\Art.cs' 'src\Longhair.cs' 'scripts\Preview.cs'
+        Invoke-Compiler @clips '/out:build\Preview.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Daily.cs' 'src\Pair.cs' 'src\Care.cs' 'src\Art.cs' 'src\Longhair.cs' 'src\Props.cs' 'scripts\Preview.cs'
         & .\build\Preview.exe
         if ($LASTEXITCODE -ne 0) { throw 'Preview failed.' }
     }

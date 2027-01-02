@@ -39,6 +39,27 @@ namespace SillCat
             if (Trust<12) { ++Trust; Dirty=true; }
         }
 
+        // Aggregate three preferences without logging individual actions.
+        readonly int[] likes=new int[3];
+        internal bool HasRoutine { get { return likes[0]>=6 || likes[1]>=6 || likes[2]>=6; } }
+        internal Pose? FavoriteActivity
+        {
+            get
+            {
+                int best=0;
+                for(int i=1;i<3;i++) if (likes[i]>likes[best]) best=i;
+                if (likes[best]==0) return null;
+                return best==0?Pose.Eat:best==1?Pose.Wand:Pose.Box;
+            }
+        }
+        internal void Enjoy(Pose action)
+        {
+            int index=action==Pose.Eat?0:action==Pose.Wand?1:2;
+            for(int i=0;i<3;i++)
+                likes[i]=i==index?Math.Min(12,likes[i]+3):Math.Max(0,likes[i]-1);
+            Dirty=true;
+        }
+
         internal Spot Favorite(int display)
         {
             Spot best=null;
@@ -92,6 +113,7 @@ namespace SillCat
         internal void Clear()
         {
             spots.Clear();
+            Array.Clear(likes,0,likes.Length);
             Array.Clear(rhythm,0,rhythm.Length);
             Trust=0;
             Dirty=true;
@@ -110,11 +132,14 @@ namespace SillCat
             var result=new Habits();
             if (lines.Length<1 || lines.Length>161) return result;
             string[] h=lines[0].Split(' ');
-            if (h.Length!=8 || h[0]!="SC1") return result;
+            bool activities=h.Length==11 && h[0]=="SC2";
+            if (!activities && (h.Length!=8 || h[0]!="SC1")) return result;
             try
             {
                 result.Trust=Number(h[1],0,12);
                 for (int i=0;i<6;i++) result.rhythm[i]=Number(h[i+2],-6,6);
+                if (activities)
+                    for (int i=0;i<3;i++) result.likes[i]=Number(h[i+8],0,12);
                 for (int i=1;i<lines.Length;i++)
                 {
                     string[] p=lines[i].Split(' ');
@@ -133,8 +158,10 @@ namespace SillCat
         {
             var inv=CultureInfo.InvariantCulture;
             var lines=new List<string>();
-            string h="SC1 "+Trust.ToString(inv);
+            bool activities=FavoriteActivity.HasValue;
+            string h=(activities?"SC2 ":"SC1 ")+Trust.ToString(inv);
             foreach (int b in rhythm) h+=" "+b.ToString(inv);
+            if (activities) foreach (int like in likes) h+=" "+like.ToString(inv);
             lines.Add(h);
             foreach (Spot s in spots)
                 lines.Add(string.Format(inv,"{0} {1} {2} {3} {4}",s.Display,s.X,s.Y,s.Ledge?1:0,s.Score));

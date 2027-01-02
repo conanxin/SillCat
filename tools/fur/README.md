@@ -1,6 +1,6 @@
 # SillCat · 毛发与动作
 
-Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 105 张透明 PNG。长毛橘猫、英短蓝猫和海豹双色布偶各 35 张、739 帧，合计 2,217 帧。
+Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 114 张透明 PNG。长毛橘猫、英短蓝猫和海豹双色布偶各 38 张、883 帧，合计 2,649 帧。
 
 ## 生成
 
@@ -12,10 +12,11 @@ sh tools/fur/bake.sh Walk
 sh tools/fur/bake.sh Pivot blue
 sh tools/fur/bake.sh all ragdoll
 sh tools/fur/bake.sh daily
+sh tools/fur/bake.sh toys
 sh tools/fur/bake.sh
 ```
 
-第一条命令生成 12 格橘猫动作样张 `build/proof.png`。其余命令依次演示重绘所有外观的步行、仅重绘英短的转身、重绘布偶全套动作、重绘 0.6 的五组动作、重绘全部资源。外观名可用 `ginger`、`blue`、`ragdoll` 或 `all`。默认同时使用三个线程。可通过 `OMP_NUM_THREADS` 调整。在 Windows 中运行 `.\build.ps1 -Test`，新图会嵌入程序。不同编译器与数学库可能产生少量像素差异。
+第一条命令生成 12 格橘猫动作样张 `build/proof.png`。其余命令依次演示重绘所有外观的步行、仅重绘英短的转身、重绘布偶全套动作、重绘 0.6 的五组动作、重绘 0.7 的三组动作、重绘全部资源。外观名可用 `ginger`、`blue`、`ragdoll` 或 `all`。默认同时使用三个线程。可通过 `OMP_NUM_THREADS` 调整。在 Windows 中运行 `.\build.ps1 -Test`，新图会嵌入程序。不同编译器与数学库可能产生少量像素差异。
 
 ## 修改外观
 
@@ -49,6 +50,10 @@ sh tools/fur/bake.sh
 - `Bask` 让脸仰起、眼睛合上，模拟的暖光随毛发表面法线与动作进度变化。
 - `Nuzzle` 固定爪子，颈部前倾。两个实例镜像使用同一时间进度。改动鼻子或头的位置时要同时检查 [Pair.cs](../../src/Pair.cs) 的足距计算。
 
+## 碗、羽毛和纸箱
+
+`Eat` 让头颈向前下探，`Wand` 绘出单次挥爪，`Box` 在坐姿和躲藏姿势之间切换。三组动作共增加 144 帧。器物在 Windows 端由 [Props.cs](../../src/Props.cs) 分层绘制。检查嘴和碗沿的相对位置、挥爪时的接触点和箱口遮挡时，用 `-Preview` 输出带器物的完整画面。
+
 ## 每种写实外观的帧数
 
 | 动作 | 组数 | 每组帧数 |
@@ -60,9 +65,11 @@ sh tools/fur/bake.sh
 | Aim、PerchedAim、Settle | 3 | 8 |
 | Gather、Land、PerchedGather、PerchedLand | 4 | 6 |
 | Carry | 1 | 12 |
-| Stretch、Walk、Yawn、Nuzzle | 4 | 32 |
+| Stretch、Walk、Yawn、Nuzzle、Wand | 5 | 32 |
 | Roll、Scratch、Bask | 3 | 40 |
 | Gaze | 1 | 45 |
+| Eat | 1 | 48 |
+| Box | 1 | 64 |
 | Lie | 1 | 10 |
 
 If you only want to build the Windows app, use the checked-in sheets under `assets/ginger`, `assets/blue` and `assets/ragdoll`. To edit the coat and poses, use the examples above from the project root on Linux or WSL. The offline generator uses C++17, OpenMP and zlib. Each tile has a paw anchor at (170, 160). Keep the frame counts in sync with the Windows player and tests.
