@@ -31,10 +31,10 @@ namespace SillCat
             return name == "WorkerW" || name == "Progman";
         }
 
-        internal static bool CanPlay(Point p, IntPtr cat)
+        internal static bool CanPlay(Point p, IntPtr cat, IntPtr companion=default(IntPtr))
         {
             IntPtr h = GetAncestor(WindowFromPoint(p), 2); // GA_ROOT
-            return h == cat || IsShell(h);
+            return h == cat || (companion!=IntPtr.Zero && h==companion) || IsShell(h);
         }
 
         internal static IntPtr ListWindow()

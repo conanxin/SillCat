@@ -71,6 +71,7 @@ namespace SillCat
         internal void VisitWindow()
         {
             if (!CanVisit) return;
+            CancelMeeting();
             StopPlay();
             Quiet=Returning=false;
             floorAction=null;

@@ -17,7 +17,8 @@ namespace SillCat
         {
             switch (pose)
             {
-                case Pose.Walk: return 32;
+                case Pose.Gaze: return 45;
+                case Pose.Yawn: case Pose.Nuzzle: case Pose.Walk: return 32;
                 case Pose.Bow: return 28;
                 case Pose.Pivot: case Pose.Sprawl: case Pose.Swish: case Pose.Listen:
                 case Pose.Climb: case Pose.Watch: case Pose.Wash: case Pose.Groom: return 24;
@@ -28,7 +29,7 @@ namespace SillCat
                 case Pose.Gather: case Pose.Land: return 6;
                 case Pose.Carry: return 12;
                 case Pose.Stretch: return 32;
-                case Pose.Roll: return 40;
+                case Pose.Bask: case Pose.Scratch: case Pose.Roll: return 40;
                 case Pose.Lie: case Pose.Wake: return 10;
                 default: throw new ArgumentOutOfRangeException("pose");
             }
@@ -39,6 +40,7 @@ namespace SillCat
             switch (c.PoseNow)
             {
                 case Pose.Trot: case Pose.Climb: case Pose.Walk: return (int)(c.Stride*n)%n;
+                case Pose.Gaze: return c.GazeFrame;
                 case Pose.Watch: return (int)(c.Age*8)%n;
                 case Pose.Sprawl: return (int)(c.Age*6)%n;
                 case Pose.Nap: return (int)(c.Age*5)%n;
@@ -155,7 +157,7 @@ namespace SillCat
                 g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                 var bounds=new Rectangle(-Pivot,-Floor,Width,Height);
-                if (pose==Pose.Watch || pose==Pose.Listen)
+                if (pose==Pose.Watch || pose==Pose.Listen || pose==Pose.Gaze)
                     g.DrawImage(Load(Pose.Swish,false,look),bounds,
                         (swish%8)*Width,(swish/8)*Height,Width,Height,GraphicsUnit.Pixel);
                 g.DrawImage(sheet,bounds,

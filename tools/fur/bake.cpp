@@ -23,6 +23,10 @@ void leg(Groom &g,const Rig &r,int i){
     if(rear){
         knee=hip+down*(19-11*fold)+ex*(12+fold*14+d.x*.25f)+across*(side*2);
         hock=mix(hip,foot,.67f)-ex*(19+fold*7)+down*(1-fold*9);
+        if(near && r.scratch>0){
+            knee=mix(knee,V{167,107,32},r.scratch);
+            hock=mix(hock,V{146,97,42},r.scratch);
+        }
         link(g,id,hip-down*10,knee,15,7,ginger,lum,Coat::Flank,11500);
         link(g,id+1,knee,hock,10,5,ginger,lum,Coat::Leg,5100);
     }else{
@@ -45,6 +49,8 @@ void leg(Groom &g,const Rig &r,int i){
 void render(Canvas &can,const string &name,float t,Breed breed){
     Rig r=pose(name,t);
     Groom g{can,breed};
+    g.lookX=r.lookX;g.lookY=r.lookY;g.sun=r.sun;g.mouth=r.mouth;
+    if(name=="Yawn")g.otherEar=10*r.mouth;
     if(name=="Pivot"){
         float a=pivotAngle(t);can.cosine=cosf(a);can.sine=sinf(a);
         can.reverse=t>.5f;
@@ -79,7 +85,7 @@ void render(Canvas &can,const string &name,float t,Breed breed){
     g.volume(5,shoulder+body.x*3,{21,28,21},body,Coat::Chest,
         {224,141,64},10,{-.18f,.92f,0},.98f,26000);
     for(int i=0;i<4;i++)leg(g,r,i);
-    if(name!="Watch" && name!="Listen")g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
+    if(name!="Watch" && name!="Listen" && name!="Gaze")g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
     g.head(r.head,r.yaw,r.pitch,r.roll,r.blink,r.flick,r.tongue);
 }
 struct Clip { string name;int frames;bool loop; };
@@ -92,7 +98,9 @@ const vector<Clip> clips={
     {"Blink",20,false},{"Flinch",16,false},
     {"Trot",20,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false},
     {"Pivot",24,false},{"Uncurl",16,false},{"Sprawl",24,true},
-    {"Listen",24,false},{"Swish",24,true}
+    {"Listen",24,false},{"Swish",24,true},
+    {"Gaze",45,false},{"Yawn",32,false},{"Scratch",40,false},
+    {"Bask",40,false},{"Nuzzle",32,false}
 };
 void bake(Clip c,string out,Breed breed){
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;
@@ -131,7 +139,9 @@ int main(int argc,char **args){
         if(looks!="all" && item.first!=looks)continue;
         string out="assets/"+item.first;
         filesystem::create_directories(out);
-        for(auto &clip:clips)if(argc==1||string(args[1])=="all"||clip.name==args[1]){
+        for(auto &clip:clips)if(argc==1||string(args[1])=="all"||clip.name==args[1]||
+            (string(args[1])=="daily" && (clip.name=="Yawn" || clip.name=="Gaze" || clip.name=="Bask" ||
+                clip.name=="Scratch" || clip.name=="Nuzzle"))){
             any=true;bake(clip,out,item.second);
         }
     }

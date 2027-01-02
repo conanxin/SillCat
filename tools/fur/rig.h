@@ -7,6 +7,7 @@ struct Rig {
     // Each pair is far, near. Paw centers are six units above contact.
     V paws[4]={{108,154,-13},{133,154,14},{213,154,-12},{231,154,14}};
     float yaw=1.17f,pitch=.12f,roll=0,blink=0,flick=0,tongue=0;
+    float mouth=0,scratch=0,sun=0,lookX=0,lookY=0;
     float sit=0,curl=0,twist=0,wave=0;
 };
 Rig blend(Rig r,const Rig &b,float t){
@@ -187,6 +188,71 @@ Rig pose(const string &name,float t){
         r.tailEnd.x+=17*k;r.blink=k;r.pitch+=.26f*k-.30f*lift;
         r.paws[2].x+=54*k;r.paws[3].x+=41*k;
         r.flick=3*bump((t-.86f)*15);return r;
+    }
+    if(name=="Gaze"){
+        // Nine directions across the desktop, five elevations. Eye motion
+        // leads the neck at each end of its comfortable range.
+        int tile=int(t*44+.5f);
+        float x=((tile%9)-4)/4.f,y=((tile/9)-2)/2.f;
+        r=sitting();
+        r.head=r.head+V{5*x,5*y,3*(1-abs(x))};
+        r.yaw=.25f+.88f*x;r.pitch=.41f*y;
+        r.roll=-.09f*x*(1-y*y);r.flick=1.5f*x;
+        r.lookX=.35f*x;r.lookY=1.45f*y;
+        return r;
+    }
+    if(name=="Yawn"){
+        r=sitting(t);
+        float lift=ramp(.08f,.54f,t)*ramp(.93f,.62f,t);
+        float stretch=ramp(0,.45f,t)*ramp(1,.60f,t);
+        r.yaw=.46f-.35f*stretch;r.roll=.10f*wave;
+        r.mouth=ramp(.14f,.5f,t)*ramp(.82f,.62f,t);
+        r.blink=ramp(.06f,.32f,t)*ramp(.91f,.63f,t);
+        r.pitch=.12f-.48f*lift+.2f*bump((t-.84f)*18);
+        r.head=r.head+V{4*stretch,-8*lift,4*stretch};
+        r.chest.y-=4*lift;r.flick=7*r.mouth;
+        r.tailEnd.y-=20*lift;
+        return r;
+    }
+    if(name=="Scratch"){
+        r=sitting();
+        float k=ramp(.02f,.24f,t)*ramp(.98f,.8f,t);
+        float kick=sinf(tau*5*sat((t-.19f)/.66f))*k;
+        r.scratch=k;
+        r.chest.x-=4*k;r.chest.y+=8*k;r.hip.z-=6*k;
+        r.head=r.head+V{-12*k,23*k+2*kick,2*k};
+        r.pitch+=.25f*k;r.roll+=(-.49f*k+.07f*kick);
+        r.yaw+=.19f*k;r.blink=k*(.93f+.07f*kick);
+        r.flick=5*k-4*kick;
+        r.paws[1]=mix(r.paws[1],{163+5*kick,70-8*kick,31},k);
+        r.paws[1].x-=20*sinf(pi*k);
+        r.paws[1].z+=13*sinf(pi*k);
+        r.tailEnd.y-=13*k;r.tailEnd.x+=4*kick;
+        return r;
+    }
+    if(name=="Bask"){
+        r=sitting();
+        float k=ramp(0,.22f,t)*ramp(1,.82f,t);
+        float breath=sinf(tau*2*t)*k;
+        r.sun=k;
+        r.head=r.head+V{5*k,-7*k+1.7f*breath,4*k};
+        r.chest.y+=2*breath-4*k;
+        r.yaw-=.32f*k+.21f*wave*k;r.pitch-=.5f*k+.06f*breath;r.roll=.14f*wave*k;
+        r.blink=ramp(0,.17f,t)*ramp(1,.9f,t);
+        r.flick=5*bump((t-.47f)*19);r.tailEnd.y-=12*k+10*breath;
+        return r;
+    }
+    if(name=="Nuzzle"){
+        // Two mirrored cats are 224 model units apart. Only the noses
+        // should meet. Keep all paws planted as the neck inclines.
+        float lean=ramp(.02f,.42f,t)*ramp(.98f,.64f,t);
+        r.head=r.head+V{7*lean,-4*lean+wave*3.5f,3*lean};
+        r.chest.x+=3*lean;r.yaw+=.23f*lean;
+        r.pitch-=.14f*lean;r.roll=.09f*wave;
+        r.blink=ramp(.27f,.46f,t)*ramp(.81f,.57f,t);
+        r.tailA.y-=35*lean;r.tailB.y-=95*lean;
+        r.tailEnd.y-=83*lean+16*wave;r.tailEnd.x+=15*lean;r.flick=3*wave;
+        return r;
     }
     if(name=="Watch")return sitting(t);
     if(name=="Nap")return asleep(t);

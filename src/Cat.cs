@@ -7,7 +7,8 @@ namespace SillCat
     internal enum Look { Ginger, Blue, Ragdoll, Classic }
     internal enum Pose { Walk, Watch, Wash, Nap, Paw, Love, Gather, Leap, Land, Carry,
                          Aim, Groom, Stretch, Roll, Settle, Lie, Rise, Wake, Blink, Flinch,
-                         Trot, Climb, Wiggle, Bow, Pivot, Listen, Swish, Uncurl, Sprawl, CurlBack }
+                         Trot, Climb, Wiggle, Bow, Pivot, Listen, Swish, Uncurl, Sprawl, CurlBack,
+                         Yawn, Scratch, Bask, Gaze, Nuzzle }
 
     // Physical desktop pixels, including negative coordinates on secondary displays.
     // (X, Y) is the point between the paws, independent of direction and art scale.
@@ -36,7 +37,8 @@ namespace SillCat
         Pose afterSit;
         double afterSeconds;
         internal bool CanInterrupt { get { return PoseNow!=Pose.Carry && PoseNow!=Pose.Leap && PoseNow!=Pose.Climb; } }
-        bool Seated { get { return PoseNow==Pose.Watch || PoseNow==Pose.Listen || PoseNow==Pose.Wash ||
+        bool Seated { get { return PoseNow==Pose.Gaze || PoseNow==Pose.Yawn || PoseNow==Pose.Scratch ||
+                                  PoseNow==Pose.Bask || PoseNow==Pose.Watch || PoseNow==Pose.Listen || PoseNow==Pose.Wash ||
                                   PoseNow==Pose.Groom || PoseNow==Pose.Blink ||
                                   PoseNow==Pose.Flinch || PoseNow==Pose.Paw || PoseNow==Pose.Love; } }
 
@@ -67,6 +69,7 @@ namespace SillCat
 
         internal void Resize(Rectangle area, double scale, double x)
         {
+            CancelMeeting();
             Returning=false;
             edge=Edge.None;
             window=IntPtr.Zero; frame=Rectangle.Empty;
@@ -151,6 +154,7 @@ namespace SillCat
 
         internal void Explore()
         {
+            CancelMeeting();
             Returning=false;
             Quiet = false;
             floorAction=null;
@@ -192,7 +196,7 @@ namespace SillCat
         void LeaveStep()
         {
             if (OnWindow) { Dismount(); return; }
-            Point? next=floorAction.HasValue ? null : Higher(false);
+            Point? next=Meeting || floorAction.HasValue ? null : Higher(false);
             Gather(next);
         }
 
@@ -229,6 +233,7 @@ namespace SillCat
 
         internal void Carry(double x, double y)
         {
+            CancelMeeting();
             Returning=false;
             StopPlay();
             edge=Edge.None;
@@ -278,6 +283,7 @@ namespace SillCat
         internal void Perform(Pose action)
         {
             if (!CanInterrupt || !UsesSheets) return;
+            CancelMeeting();
             CancelApproach(); StopPlay();
             Returning=false;
             Quiet=false;
@@ -303,6 +309,9 @@ namespace SillCat
                 goal=Safe(X-Face*155*Scale);
                 Set(Pose.Pivot,.86);
             }
+            else if (action==Pose.Yawn) Relax(action,2.38);
+            else if (action==Pose.Scratch) Relax(action,2.58);
+            else if (action==Pose.Bask) Relax(action,7.2);
             else if (action==Pose.Listen) Relax(action,2.12);
             else if (action==Pose.Sprawl && PoseNow!=Pose.Sprawl) Relax(action,16);
             else if (action==Pose.Groom) Relax(action,1.86);
@@ -313,6 +322,7 @@ namespace SillCat
         internal void ChangeCoat(Look look)
         {
             if (look==Appearance) return;
+            CancelMeeting();
             bool wasRendered=UsesSheets;
             Appearance=look;
             // A change of fur uses precisely the same rig, clock and destination.
@@ -327,6 +337,7 @@ namespace SillCat
 
         internal void Rest(bool sleep)
         {
+            CancelMeeting();
             Returning=false;
             Quiet = sleep;
             floorAction=null;
@@ -341,6 +352,7 @@ namespace SillCat
 
         internal void Pet()
         {
+            CancelMeeting();
             if (!CanInterrupt) return;
             CancelApproach(); StopPlay();
             target = null;
@@ -356,11 +368,12 @@ namespace SillCat
             if (Quiet) { Relax(Pose.Nap,60); return; }
             if (OnWindow)
             {
-                if (UsesSheets && rng.Next(3)==0) Set(Pose.Bow,2.1);
+                if (UsesSheets && Period==DayPart.Sunny && rng.Next(3)==0) Perform(Pose.Bask);
+                else if (UsesSheets && rng.Next(3)==0) Set(Pose.Bow,2.1);
                 else Relax(Pose.Watch,2+rng.NextDouble()*3);
                 return;
             }
-            if (Playful && CanPlay && Clock>=nextPlay && Clock>8 && rng.Next(100)<(Personality==Temper.Sleepy?8:20))
+            if (Playful && CanPlay && Clock>=nextPlay && Clock>8 && rng.Next(100)<PlayChance)
             {
                 Firefly();
                 if (Toy) return;
@@ -371,11 +384,14 @@ namespace SillCat
                 else Sleep(false);
                 return;
             }
-            int roll=rng.Next(8);
+            int roll=rng.Next(12);
             if (UsesSheets && roll==0 && !Perched) Perform(Pose.Roll);
             else if (UsesSheets && roll==2 && !Perched) Set(Pose.Bow,2.1);
             else if (UsesSheets && roll==1) Perform(Pose.Groom);
             else if (UsesSheets && roll==4) Perform(Pose.Listen);
+            else if (UsesSheets && (roll==8 || (roll==5 && Period==DayPart.Night))) Perform(Pose.Yawn);
+            else if (UsesSheets && roll==9) Perform(Pose.Scratch);
+            else if (UsesSheets && roll>=10 && Period==DayPart.Sunny) Perform(Pose.Bask);
             else if (roll<4) Relax(Pose.Wash,UsesSheets ? 1.84 : 2.9);
             else Relax(Pose.Watch,1.8+rng.NextDouble()*3);
         }
@@ -384,10 +400,12 @@ namespace SillCat
         {
             Age += dt; Clock += dt;
             if (Sleeping) RecordNap();
-            if (PoseNow==Pose.Watch || PoseNow==Pose.Listen)
+            if (PoseNow==Pose.Watch || PoseNow==Pose.Listen || PoseNow==Pose.Gaze)
                 tailPhase=(tailPhase+dt*(.25+.05*Math.Sin(Clock*1.3)))%1;
             switch (PoseNow)
             {
+                case Pose.Gaze: TrackEyes(dt); return;
+                case Pose.Nuzzle: return; // advanced together by Pair.Tick
                 case Pose.Carry: return;
                 case Pose.Climb: Climb(dt); return;
                 case Pose.Wiggle:
@@ -403,11 +421,12 @@ namespace SillCat
                         Face=-Face;
                         Stride=0;
                         if ((goal-X)*Face>.01) Set(Pose.Walk,0);
+                        else if (Meeting) WalkToFriend();
                         else Relax(Pose.Watch,1.8);
                     }
                     return;
                 case Pose.Walk:
-                    if (CanVisit && Clock>=stableAt && Clock>=nextWindow && !Returning && !target.HasValue)
+                    if (!Meeting && CanVisit && Clock>=stableAt && Clock>=nextWindow && !Returning && !target.HasValue)
                     {
                         VisitWindow();
                         return;
@@ -417,6 +436,7 @@ namespace SillCat
                     Stride = (Stride + move / (Scale * 85)) % 1;
                     if (Math.Abs(goal - X) < .01)
                     {
+                        if (Meeting) { WalkToFriend(); return; }
                         if (edge==Edge.Approach)
                         {
                             Face=side;
@@ -458,6 +478,7 @@ namespace SillCat
                     if (Age>=until)
                     {
                         if (Returning) Route();
+                        else if (Meeting) WalkToFriend();
                         else if (floorAction.HasValue) Perform(floorAction.Value);
                         else Explore();
                     }
@@ -489,6 +510,7 @@ namespace SillCat
                     return;
                 case Pose.Land:
                     if (Age < until) return;
+                    if (Meeting) { WalkToFriend(); return; }
                     if (Quiet) { StopPlay(); Set(Pose.Nap, 60); return; }
                     if (game==Game.Pounce) { game=Game.Catch; Set(Pose.Paw,.88); return; }
                     if (OnWindow)

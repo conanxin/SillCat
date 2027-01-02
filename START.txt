@@ -1,10 +1,21 @@
-SillCat 0.5.0  |  窗台猫
+SillCat 0.6.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
 先从通知区域退出旧版，再解压并双击 SillCat.exe。旧设置和小窝会保留。
 按 Win+D 看桌面。右键猫或通知区域的小猫图标可以打开菜单。
 
-试试新动作
+给猫找个伴
+  右键选“猫伙伴 → 英短蓝猫”。再次打开“猫伙伴”，选“碰一碰鼻子”
+  或“一起晒太阳”。两只猫都可以独立拖动、抚摸。返回“单猫模式”
+  就能收起伙伴。主猫需要使用写实外观，两只猫都要有活动空间。
+  小窝、性格和窗沿散步由主猫使用。伙伴的习惯只保留到本次运行结束。
+
+看它抬头
+  在猫的上方缓慢移动鼠标，或选“小动作 → 打哈欠 / 挠挠耳朵 / 晒太阳”。
+  目光和昼夜作息可以在“玩耍与窗口”中关闭。鼠标穿透时不会跟随指针。
+  电脑本地时间 22 点至次日 6 点，猫会少走动，自动萤火虫和自主会面暂停。
+
+其他小动作
   在“外观”中选长毛橘猫、英短蓝猫或海豹双色布偶，试试“小动作”里的
   “转个身”“听一听”和“侧卧小睡”。插画猫保留原来的简化动作。
   侧卧时也能在三种写实外观间切换。选“过来走走”可以叫醒它。
@@ -39,6 +50,10 @@ Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the 
 Right-click the cat or tray icon. Under Appearance, try Ginger longhair, British Blue
 or Seal bicolor Ragdoll. Choose Actions > Listen, Turn around or Nap on one side.
 You can switch between these three coats without waking the cat.
+Choose Companion > British Blue, then Touch noses or Bask together.
+Choose One cat to go back. Pet or drag either cat. Move the pointer above a cat
+to catch its gaze. Toggle Follow local time or Follow pointer with eyes in Play and windows.
+Try Yawn, Scratch an ear or Bask in the sun from Actions.
 In Play and windows, enable Walk on windows.
 Place a wide, restored window near the taskbar with space on top and on one side.
 Choose Climb a window now or drag the cat to the top edge.

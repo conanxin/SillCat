@@ -1,6 +1,6 @@
 # SillCat · 毛发与动作
 
-Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 90 张透明 PNG。长毛橘猫、英短蓝猫和海豹双色布偶各 30 张、550 帧，合计 1,650 帧。
+Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 105 张透明 PNG。长毛橘猫、英短蓝猫和海豹双色布偶各 35 张、739 帧，合计 2,217 帧。
 
 ## 生成
 
@@ -11,10 +11,11 @@ sh tools/fur/bake.sh --proof
 sh tools/fur/bake.sh Walk
 sh tools/fur/bake.sh Pivot blue
 sh tools/fur/bake.sh all ragdoll
+sh tools/fur/bake.sh daily
 sh tools/fur/bake.sh
 ```
 
-第一条命令生成 12 格橘猫动作样张 `build/proof.png`。其余命令依次演示重绘所有外观的步行、仅重绘英短的转身、重绘布偶全套动作、重绘全部资源。外观名可用 `ginger`、`blue`、`ragdoll` 或 `all`。默认同时使用三个线程。可通过 `OMP_NUM_THREADS` 调整。在 Windows 中运行 `.\build.ps1 -Test`，新图会嵌入程序。不同编译器与数学库可能产生少量像素差异。
+第一条命令生成 12 格橘猫动作样张 `build/proof.png`。其余命令依次演示重绘所有外观的步行、仅重绘英短的转身、重绘布偶全套动作、重绘 0.6 的五组动作、重绘全部资源。外观名可用 `ginger`、`blue`、`ragdoll` 或 `all`。默认同时使用三个线程。可通过 `OMP_NUM_THREADS` 调整。在 Windows 中运行 `.\build.ps1 -Test`，新图会嵌入程序。不同编译器与数学库可能产生少量像素差异。
 
 ## 修改外观
 
@@ -36,9 +37,17 @@ sh tools/fur/bake.sh
 ## 转身、听声与睡眠
 
 - `Pivot` 每格按同一角度投影身体、毛发、眼睛和胡须。第二半已经镜像存储，播放到中点时 `Cat.DrawingFace` 同时调整图像方向和分层窗口的原点。
-- `Watch` 和 `Listen` 只存身体。先绘制 `Swish` 再叠加身体，避免尾巴遮住后腿。尾巴的独立相位不随听声重置。
+- `Watch`、`Listen` 和 `Gaze` 只存身体。先绘制 `Swish` 再叠加身体，避免尾巴遮住后腿。尾巴的独立相位不随听声重置。
 - `Uncurl` 从蜷睡过渡到 `Sprawl`，醒来时倒放同一组帧。侧卧呼吸以每秒 6 格循环，耳尖和一只前爪偶尔轻动。
 - 每张表最多使用 183 个不透明色、72 个半透明色和一个全透明色。调色板在一组动作内固定，避免逐帧调色导致的跳色。
+
+## 眼神、生活动作和双猫互动
+
+- `Gaze` 按 9 个水平角度、5 个仰角排成逻辑网格。头颈、瞳孔和眼睛高光随角度偏移。文件仍然每行 8 帧，计算时先取得逻辑编号，再定位图块。
+- `Yawn` 的下颌向下移动，上唇下方绘制口腔、舌头和两颗犬牙。眼睛、耳朵、胸口与张口幅度联动。
+- `Scratch` 把近侧后爪抬到耳后，膝与跗关节一起折叠，头随五次挠动小幅摆动。
+- `Bask` 让脸仰起、眼睛合上，模拟的暖光随毛发表面法线与动作进度变化。
+- `Nuzzle` 固定爪子，颈部前倾。两个实例镜像使用同一时间进度。改动鼻子或头的位置时要同时检查 [Pair.cs](../../src/Pair.cs) 的足距计算。
 
 ## 每种写实外观的帧数
 
@@ -51,8 +60,9 @@ sh tools/fur/bake.sh
 | Aim、PerchedAim、Settle | 3 | 8 |
 | Gather、Land、PerchedGather、PerchedLand | 4 | 6 |
 | Carry | 1 | 12 |
-| Stretch、Walk | 2 | 32 |
-| Roll | 1 | 40 |
+| Stretch、Walk、Yawn、Nuzzle | 4 | 32 |
+| Roll、Scratch、Bask | 3 | 40 |
+| Gaze | 1 | 45 |
 | Lie | 1 | 10 |
 
 If you only want to build the Windows app, use the checked-in sheets under `assets/ginger`, `assets/blue` and `assets/ragdoll`. To edit the coat and poses, use the examples above from the project root on Linux or WSL. The offline generator uses C++17, OpenMP and zlib. Each tile has a paw anchor at (170, 160). Keep the frame counts in sync with the Windows player and tests.

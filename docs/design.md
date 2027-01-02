@@ -16,13 +16,27 @@
 
 插画猫的橘白虎斑、白袜子和青绿色项圈用 GDI+ 实时绘制。托盘图标也沿用这张猫脸。长毛橘猫是默认外观，英短蓝猫和海豹双色布偶可以从右键菜单切换。三种写实外观共用骨架、落脚点和动作时钟，体型、眼睛、毛长和花纹分别绘制。切换时保留跳跃轨迹、习惯和小窝。切换到插画猫时，简化动作可能会中断当前的休息姿态。
 
-每种写实外观有 30 张透明图，共 550 帧。三种外观共 1,650 帧。生成方式见 [动画工具](../tools/fur/README.md)。Windows 按需解码，缓存两组身体动作和一组独立的尾巴。每张表使用同一套带透明度的调色板，载入时转成预乘透明度的位图。毛发由程序生成，放大后能看出单帧分辨率和轮廓的局限。
+每种写实外观有 35 张透明图，共 739 帧。三种外观共 2,217 帧。生成方式见 [动画工具](../tools/fur/README.md)。Windows 按需解码，缓存两组身体动作和一组独立的尾巴。每张表使用同一套带透明度的调色板，载入时转成预乘透明度的位图。毛发由程序生成，放大后能看出单帧分辨率和轮廓的局限。
 
 - **转身**。当猫在地面散步、下一段路在背后且超过 20 个模型单位时，先用约 0.86 秒完成一次转身。三维模型绕双脚之间的竖轴旋转，前后脚错开抬起。为给尾巴留足空间，后半组图片保存时做了镜像。绘制和透明窗口定位都在中点同步调整，运动中的目标保持不变，转完才开始向新方向迈步。
 - **听声**。坐着张望和歪头听声都使用独立的尾巴图层。两耳的动作时间略微错开，尾巴有自己的时钟。重新触发听声时，尾巴延续原来的摆动。
 - **侧卧**。先坐下、趴下、从蜷缩姿势慢慢伸开，再进入 4 秒一轮的呼吸动画。手动侧卧约 16 秒，平时在地面也可能自主侧卧。勾选“打个盹”可以让侧卧持续到主动叫醒。醒时收爪、伸展，再继续走。回窝和图标上的休息保留原来的蜷睡姿势。
 
 图标上沿较窄，起跳、看向目标和落地都使用收爪姿态。在高处选择翻身、转身、侧卧或伸展，猫会先跳回地面。手动拖走或改用插画猫会取消尚未执行的地面动作。
+
+## 猫在看哪里
+
+[Daily.cs](../src/Daily.cs) 把相对指针位置换算成猫当前朝向下的水平角和仰角。以指数平滑的方式驱动 9 × 5 种眼睛与头部姿态，尾巴仍按自己的相位摆动。角度表按方向索引，和普通的时间动画分开处理。猫在睡眠、追逐、回窝、会面或专心准备跳跃时不会被目光跟随打断。指针离开桌面、进入普通窗口、开启穿透或静止超过 2.25 秒时会结束凝视。程序仅保留当前角度和计算速度所需的上一次采样，不把轨迹写入磁盘。
+
+当本地时钟进入 06–09 时和 17–22 时，主动玩耍的概率上调 10 个百分点。09–17 时有机会晒太阳，12–15 时更容易困。22 时到次日 06 时，普通步速为白天的 78%，停止随机放萤火虫和自动会面。关闭昼夜作息后，恢复普通步速与基准概率，仍保留性格和用户在各时段形成的习惯。光照在渲染器中计算，不请求定位、天气或屏幕图像。
+
+## 两只猫怎样碰到鼻子
+
+[Pair.cs](../src/Pair.cs) 在同一屏幕上给两只猫各分配一个落脚点。按当下左右顺序，取两猫中点并把足距设成 226 个模型单位。英短的头比长毛猫靠后 3 个单位，每多一只英短，足距便减 3 个单位。将整对落脚点一起移到屏幕安全范围内，空间不足时禁用会面。
+
+选中会面后，猫会沿用已有的起身、下台阶和转身动作。先到的停下，等另一只也朝向自己，才同时开始 2.25 秒的碰鼻动作。结束后两只猫一起晒太阳，或一只打哈欠、另一只舔毛。单击、拖动、切换外观或显示器会结束会面，另一只恢复自主行为。普通散步没有做刚性碰撞，偶尔允许前后交叠。关闭主动玩耍后仍可手动邀请。
+
+[Companion.cs](../src/Companion.cs) 为伙伴单独创建小型透明窗口，复用主程序的时钟和图标几何查询。两只猫的姿态、触摸反馈和动作缓存独立。托盘、置顶、穿透、隐藏和切换显示器共同控制。只让主猫上窗沿或保存小窝，伙伴的习惯保存在本次运行的内存中。收起伙伴会释放它的窗口、位图和缓存。
 
 ## 路线与运动
 
@@ -84,26 +98,27 @@
 
 - `src/Desktop.cs` 只定位桌面宿主的图标列表。后台线程用 UI Automation 请求列表项的 [BoundingRectangle](https://learn.microsoft.com/en-us/dotnet/api/system.windows.automation.automationelement.automationelementinformation.boundingrectangle)，约每 7 秒刷新。图标上沿是几何近似，图标本身的透明边距可能造成几像素间隙。
 - `src/Windows.cs` 在有符号的虚拟桌面坐标中使用[显示器工作区](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-monitorinfo)。默认位于桌面宿主上方，置顶可选。资源管理器版本、第三方桌面和虚拟桌面切换会影响窗口顺序。
-- `src/Layer.cs` 复用一块预乘透明度位图，调用 [UpdateLayeredWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)。完全透明区域遵循[系统命中测试](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows)。点击穿透选项对整只猫生效。
+- `src/Layer.cs` 为每只猫各自复用一块预乘透明度位图，调用 [UpdateLayeredWindow](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatelayeredwindow)。完全透明区域遵循[系统命中测试](https://learn.microsoft.com/en-us/windows/win32/winmsg/window-features#layered-windows)。点击穿透选项对整只猫生效。
 - `src/App.cs` 负责托盘、计时、显示器切换和拖放。鼠标靠近时，先确认其所在窗口是桌面或猫自身。全屏判断依据前台窗口矩形，无法保证识别所有游戏与浮层。
 
 ## 复现演示
 
-在 Windows 中运行 `.\build.ps1 -Preview`。演示在模拟桌面上运行同一个猫实例，通过正式程序的动作和外观接口，生成 20 秒、每秒 25 帧的视频素材。依次展示橘猫转身、英短侧耳、布偶侧卧与醒后伸展。脚本检查关键动作和结束姿态，全程不读取真实桌面。要压成动图，可在已安装 FFmpeg 的环境中运行以下命令。
+在 Windows 中运行 `.\build.ps1 -Preview`。演示在模拟桌面上运行两个猫实例，通过正式程序的指针、姿态和相遇接口，生成 20 秒、每秒 25 帧的视频素材。依次展示目光跟随、打哈欠、挠耳朵、碰鼻子和共同晒太阳。脚本检查目光移动范围、双方同步与关键姿态，全程不读取真实桌面。要压成动图，可在已安装 FFmpeg 的环境中运行以下命令。
 
 ```powershell
-ffmpeg -framerate 25 -i build/frames/%04d.png -an -vcodec libx264 -crf 16 -preset veryfast -pix_fmt yuv420p -movflags +faststart build/SillCat-v0.5.0.mp4
-ffmpeg -framerate 25 -i build/frames/%04d.png -vf "fps=6,palettegen=max_colors=236:stats_mode=diff" -frames:v 1 build/palette.png
-ffmpeg -framerate 25 -i build/frames/%04d.png -i build/palette.png -filter_complex "[0:v]fps=18[fg];[fg][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" -loop 0 docs/sillcat.gif
+ffmpeg -framerate 25 -i build/frames/%04d.png -an -vcodec libx264 -crf 16 -preset veryfast -pix_fmt yuv420p -movflags +faststart build/SillCat-v0.6.0.mp4
+ffmpeg -framerate 25 -i build/frames/%04d.png -vf "fps=6,scale=800:450:flags=lanczos,palettegen=max_colors=236:stats_mode=diff" -frames:v 1 build/palette.png
+ffmpeg -framerate 25 -i build/frames/%04d.png -i build/palette.png -filter_complex "[0:v]fps=16,scale=800:450:flags=lanczos[fg];[fg][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle" -loop 0 docs/sillcat.gif
 ```
 
 ## 验证范围
 
-0.5.0 在 Windows 10 22H2 中编译，使用 `-Smoke` 时通过 147 项自动检查。覆盖习惯读写与清除、旧版设置兼容、时间偏好、连续三级跳跃、台阶移位、负坐标、四种外观、1,650 帧透明绘图、转身落脚、耳尾独立计时、侧卧唤醒、动作中途换毛色、左右侧边攀爬、移动中的窗口、支撑消失、指针追逐和萤火虫、资源管理器图标读取、隐藏分层窗口、菜单重建与穿透样式。测试使用单独的临时设置目录。没有用真实用户的桌面制作演示。隐藏窗口测试不能代替实际点击、工作窗口遮挡、Win + D 切换和多显示器混合缩放的人工验收。
+0.6.0 在 Windows 10 22H2 中编译，使用 `-Smoke` 时通过 192 项自动检查。覆盖习惯读写与清除、旧版设置兼容、时间偏好、连续三级跳跃、台阶移位、负坐标、四种外观、2,217 帧透明绘图、九种毛色配对、指针方向与超时、昼夜边界、会面中断、双窗口穿透、转身落脚、耳尾独立计时、侧卧唤醒、动作中途换毛色、左右侧边攀爬、移动中的窗口、支撑消失、指针追逐和萤火虫、资源管理器图标读取、隐藏分层窗口、菜单重建与穿透样式。测试使用单独的临时设置目录。没有用真实用户的桌面制作演示。隐藏窗口测试不能代替实际点击、工作窗口遮挡、Win + D 切换和多显示器混合缩放的人工验收。
 
 在不同环境试用时，可依次确认以下场景。
 
 - 将普通窗口移到屏幕中下方。让猫爬上去，移动、缩放和最小化窗口，观察脚掌和落地位置。
+- 从托盘打开伙伴，在碰鼻时拖走其中一只，检查另一只恢复活动。开启穿透、切换显示器、隐藏或退出时，确认两个窗口同时响应。
 - 在桌面上引它小跑，移入普通窗口，确认追逐结束。在左右两侧分别放出萤火虫。
 
 - 猫四周的空白处能直接框选桌面，按住猫本身可以拖动。

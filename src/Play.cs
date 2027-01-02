@@ -12,7 +12,7 @@ namespace SillCat
         internal bool Playful { get; set; }
         internal bool Chasing { get { return game==Game.Pointer; } }
         internal bool Toy { get { return game==Game.Firefly || game==Game.Pounce || game==Game.Catch; } }
-        internal bool CanPlay { get { return CanInterrupt && !Visiting && !Perched &&
+        internal bool CanPlay { get { return !Meeting && CanInterrupt && !Visiting && !Perched &&
             Y==Area.Bottom && !Returning && !Quiet && game==Game.None; } }
         internal void StopPlay()
         {
@@ -28,10 +28,18 @@ namespace SillCat
         internal void Pointer(Point cursor,double speed,bool available)
         {
             double dx=(cursor.X-X)/Scale,dy=(Y-cursor.Y)/Scale;
-            if (!available || !Area.Contains(cursor) || dy<5 || dy>138 || Math.Abs(dx)>424)
+            if (!available || !Area.Contains(cursor) || Meeting || dy< -55 || dy>280 || Math.Abs(dx)>424)
+            {
+                EndLook();
+                teaseSide=0;
+                if (Chasing) StopPlay();
+                return;
+            }
+            if (dy<5 || dy>138)
             {
                 teaseSide=0;
                 if (Chasing) StopPlay();
+                Follow(dx,dy);
                 return;
             }
             if (Chasing)
@@ -43,7 +51,7 @@ namespace SillCat
                 return;
             }
             if (Playful && CanPlay && Clock>=nextPlay && Clock>=nextPaw &&
-                (PoseNow==Pose.Walk || PoseNow==Pose.Watch) && Math.Abs(dx)>118 && speed>=95 &&
+                (PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Gaze) && Math.Abs(dx)>118 && speed>=95 &&
                 speed<=(Personality==Temper.Shy?400+Memory.Trust*65:1150))
             {
                 int dir=dx>0?1:-1;
@@ -63,6 +71,7 @@ namespace SillCat
             }
             teaseSide=0;
             Notice(cursor,speed);
+            if (Math.Abs(dx)<118 || speed<95) Follow(dx,dy);
         }
 
         void EndChase()

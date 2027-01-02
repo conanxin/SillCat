@@ -15,12 +15,13 @@ namespace SillCat
         internal Habits.Spot Bed { get { return Memory.Favorite(Display); } }
         bool napRecorded;
         double nextBond;
-        double Speed { get { return Personality==Temper.Sleepy?81:Personality==Temper.Shy?97:112; } }
+        double Speed { get { return (Personality==Temper.Sleepy?81:Personality==Temper.Shy?97:112)*(Period==DayPart.Night?.78:1); } }
         internal int SleepChance
         {
             get
             {
-                int natural=Hour<6 || Hour>=22 ? 38 : Hour>=12 && Hour<15 ? 28 : 15;
+                int natural=Period==DayPart.Night?44:
+                    Period==DayPart.Sunny && Hour>=12 && Hour<15?28:15;
                 int extra=Personality==Temper.Sleepy?22:Personality==Temper.Shy?5:0;
                 return (int)Limit(natural+extra+3*Memory.Bias(Hour),5,78);
             }
@@ -104,6 +105,7 @@ namespace SillCat
         internal void ReturnHome()
         {
             if (!CanInterrupt || Bed==null) return;
+            CancelMeeting();
             Memory.Choose(Hour,true);
             Quiet=false;
             floorAction=null;
@@ -151,8 +153,8 @@ namespace SillCat
 
         internal void Notice(Point pointer,double speed=340)
         {
-            if (Quiet || Returning || (Visiting && !OnWindow) || Clock<nextPaw ||
-                !(PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Wash || PoseNow==Pose.Listen || PoseNow==Pose.Groom)) return;
+            if (Meeting || Quiet || Returning || (Visiting && !OnWindow) || Clock<nextPaw ||
+                !(PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Wash || PoseNow==Pose.Gaze || PoseNow==Pose.Listen || PoseNow==Pose.Groom)) return;
             double dx=(pointer.X-X)/Scale,dy=(Y-pointer.Y)/Scale;
             if (Math.Abs(dx)<17 || Math.Abs(dx)>113 || dy<12 || dy>110) return;
             if ((dx<0 && X-Area.Left<97*Scale) || (dx>0 && Area.Right-X<97*Scale)) return;

@@ -495,6 +495,162 @@ namespace SillCat
             Test(heard && sprawled,"listen and nap on the side without tray input");
         }
 
+        static void Daily()
+        {
+            var c=new Cat(area,1,41);
+            c.Resize(area,1,600);
+            c.Pointer(new Point(360,483),125,true);
+            Test(Until(c,Pose.Gaze,28),"sit and follow a high pointer with head and eyes");
+            Run(c,30);
+            Test(c.GazeFrame==0,"look up and left");
+            c.Pointer(new Point(864,694),60,true);
+            Run(c,31);
+            Test(c.GazeFrame==44 && !c.Chasing,"look down and right without a chase");
+            c.Pointer(Point.Empty,0,false);
+            Test(c.PoseNow==Pose.Watch && c.GazeFrame==22,"release the gaze over another application");
+            c.Face=-1;
+            c.Pointer(new Point(358,480),145,true);
+            Run(c,25);
+            Test(c.PoseNow==Pose.Gaze && c.GazeFrame==8,"mirror gaze in a left-facing body");
+            Run(c,125);
+            Test(c.PoseNow==Pose.Watch,"stop studying a stationary pointer");
+            c.FollowEyes=false;
+            c.Pointer(new Point(358,480),100,true);
+            Test(c.PoseNow!=Pose.Gaze,"respect gaze opt-out");
+            c.FollowEyes=true;
+            c.RequestRest(true); Until(c,Pose.Nap);
+            c.Pointer(new Point(358,480),150,true);
+            Test(c.PoseNow==Pose.Nap,"gaze never disturbs forced sleep");
+            c=new Cat(area,1,32);
+            c.Pointer(new Point(241,510),350,true);
+            c.Pointer(Point.Empty,0,false);
+            Run(c,25);
+            Test(c.PoseNow==Pose.Watch,"moving away while sitting cancels pending gaze");
+            c.ChangeCoat(Look.Classic);
+            c.Pointer(new Point(241,510),40,true);
+            Test(c.PoseNow!=Pose.Gaze,"classic body never requests a gaze sheet");
+            c=new Cat(area,1,12);
+            foreach (Pose action in new[]{Pose.Yawn,Pose.Scratch,Pose.Bask})
+            {
+                c.Resize(area,1,450);
+                c.Perform(action);
+                Test(Until(c,action,32) && Until(c,Pose.Rise,470),"start and end "+action);
+            }
+            c.Hour=5;
+            Test(c.Period==DayPart.Night && c.PlayChance==0,"night suppresses automatic toys");
+            c.Hour=6; int morning=c.PlayChance;
+            Test(c.Period==DayPart.Dawn,"daybreak at six");
+            c.Hour=9;
+            Test(c.Period==DayPart.Sunny && c.PlayChance<morning,"daylight at nine");
+            c.Hour=17;
+            Test(c.Period==DayPart.Evening && c.PlayChance==morning,"evening activity at seventeen");
+            c.Hour=22;
+            Test(c.Period==DayPart.Night,"night starts at twenty-two");
+            var other=new Cat(area,1,12);
+            c.Resize(area,1,400); other.Resize(area,1,400);
+            Run(c,60); Run(other,60);
+            Test(c.X<other.X && c.SleepChance>other.SleepChance,"slower walking and more rest at night");
+            c.DailyRhythm=false;
+            Test(c.Period==DayPart.Free && c.PlayChance==other.PlayChance && c.SleepChance==other.SleepChance,
+                 "disable time-of-day changes");
+            bool yawn=false,scratch=false,bask=false;
+            c=new Cat(area,1,5);
+            for (int i=0;i<32000;i++)
+            {
+                c.Tick(.05);
+                yawn|=c.PoseNow==Pose.Yawn;
+                scratch|=c.PoseNow==Pose.Scratch;
+                bask|=c.PoseNow==Pose.Bask;
+            }
+            Test(yawn && scratch && bask,"all three daytime gestures can occur spontaneously");
+            c=new Cat(area,1,93); c.Hour=23;
+            bool calm=true;
+            for(int i=0;i<12000;i++) { c.Tick(.05); calm &= !c.Toy && c.PoseNow!=Pose.Bask; }
+            Test(calm,"no spontaneous sunbathing or fireflies overnight");
+            c.Resize(area,1,400);
+            c.Firefly();
+            Test(c.Toy,"manual play is still available after dark");
+        }
+
+        static bool Together(Cat.Pair pair,Cat a,Cat b)
+        {
+            for(int i=0;i<1500 && pair.Active;i++)
+            {
+                pair.Tick(1.0/60);
+                if (a.PoseNow==Pose.Nuzzle && b.PoseNow==Pose.Nuzzle && a.Progress>.43)
+                    return Math.Abs(a.Progress-b.Progress)<.001 && a.Y==a.Area.Bottom && a.Y==b.Y &&
+                        a.Face==-b.Face && (b.X-a.X)*a.Face>0;
+            }
+            return false;
+        }
+        static void Friends()
+        {
+            bool all=true;
+            foreach (Look first in new[]{Look.Ginger,Look.Blue,Look.Ragdoll})
+            foreach (Look second in new[]{Look.Ginger,Look.Blue,Look.Ragdoll})
+            {
+                var l=new Cat(area,1,8);
+                var r=new Cat(area,1,63);
+                l.Resize(area,1,260); r.Resize(area,1,1010);
+                l.ChangeCoat(first); r.ChangeCoat(second);
+                var duo=new Cat.Pair(l,r);
+                double gap=226-(first==Look.Blue?3:0)-(second==Look.Blue?3:0);
+                all &= duo.Meet(true) && Together(duo,l,r) && Math.Abs(r.X-l.X-gap)<.01;
+                for (int i=0;i<115;i++) duo.Tick(1.0/60);
+                all &= !duo.Active && l.PoseNow==Pose.Bask && r.PoseNow==Pose.Bask;
+            }
+            Test(all,"synchronized nose touch and sunbathing in all nine coat combinations");
+            var a=new Cat(area,1,111);
+            var b=new Cat(area,1,2);
+            b.Resize(area,1,495);
+            var pair=new Cat.Pair(a,b);
+            Test(pair.Meet(false) && Together(pair,a,b),"make room and pivot when starting too close");
+            a.Pet();
+            Test(!pair.Active && !b.Meeting && a.PoseNow==Pose.Love && b.PoseNow!=Pose.Nuzzle,
+                "petting one ends contact for both");
+            Test(a.Memory.Trust==1 && b.Memory.Trust==0,"a pet belongs to the cat that received it");
+            a.Resize(area,1,127); b.Resize(area,1,1096);
+            pair.Meet(false);
+            for (int i=0;i<30;i++) pair.Tick(.04);
+            b.Carry(568,417);
+            Test(!a.Meeting && !b.Meeting && b.PoseNow==Pose.Carry,"dragging cancels an approach");
+            b.Release();
+            Test(!pair.CanMeet,"cannot redirect a flying cat");
+            Until(b,Pose.Land);
+            a.Rest(true); Until(a,Pose.Nap);
+            Test(!pair.Meet(true) && a.Quiet,"respect a sleeping partner");
+            a.Rest(false);
+            a.ChangeCoat(Look.Classic);
+            Test(!pair.CanMeet,"no unsupported greeting with the illustration");
+            a.ChangeCoat(Look.Ginger);
+            var neg=new Rectangle(-1920,-100,1920,1080);
+            a.Resize(neg,1.5,-275); b.Resize(neg,1.5,-1560);
+            Test(pair.Meet(false) && Together(pair,a,b) && a.Face==-1 && a.X-b.X==339,
+                "mirror the rendezvous on a negative-origin 150 percent screen");
+            b.Resize(area,1,350);
+            Test(!pair.Active && !pair.CanMeet,"a display change releases both cats");
+            a=AtWindow();
+            Until(a,Pose.Land);
+            b=new Cat(area,1,9);
+            b.SetSteps(new[]{new Point(729,550)});
+            b.Carry(729,550); b.Release(); Until(b,Pose.Land);
+            pair=new Cat.Pair(a,b);
+            Test(a.OnWindow && b.Perched && pair.Meet(false) && Together(pair,a,b),
+                "dismount from a window and an icon before meeting");
+            for(int i=0;i<100;i++) pair.Tick(1.0/60);
+            Test(a.PoseNow==Pose.Yawn && b.PoseNow==Pose.Groom,"each partner resumes a different gesture");
+            a=new Cat(area,1,822); b=new Cat(area,1,522);
+            pair=new Cat.Pair(a,b);
+            bool met=false;
+            for(int i=0;i<6400 && !met;i++) { pair.Tick(.05); met=pair.Active; }
+            Test(met,"an unprompted visit can happen in daylight");
+            pair.Stop(); a.Playful=false; met=false;
+            for(int i=0;i<5000;i++) { pair.Tick(.05); met|=pair.Active; }
+            Test(!met,"disable automatic visits with autonomous play");
+            a=new Cat(new Rectangle(0,0,424,500),1,2); b=new Cat(a.Area,1,44);
+            Test(!new Cat.Pair(a,b).CanMeet,"insufficient horizontal room disables the greeting");
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
@@ -534,7 +690,7 @@ namespace SillCat
                         n++;
                     }
                 }
-                Test(n==1650,"decode and draw all 1650 frames across three coats");
+                Test(n==2217,"decode and draw all 2217 frames across three coats");
                 Test(contact,"walk keeps paws on the baseline");
                 Test(turnContact,"a paw stays planted throughout each turn");
                 Test(softEdge,"indexed sheets retain translucent fur edges");
@@ -643,6 +799,45 @@ namespace SillCat
                     Entry(actions,"转个身","Turn around").PerformClick();
                     Entry(actions,"侧卧小睡","Nap on one side").PerformClick();
                     Test(!form.Visible,"new tray actions work in the hidden window");
+                    var friends=Entry(menu,"猫伙伴","Companion").DropDownItems;
+                    Test(Entry(friends,"单猫模式","One cat").Checked,"upgrading starts with a single cat");
+                    Entry(friends,"英短蓝猫","British Blue").PerformClick();
+                    var play=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
+                    Entry(play,"跟随昼夜作息","Follow local time").PerformClick();
+                    Entry(play,"目光跟随鼠标","Follow pointer with eyes").PerformClick();
+                    Test(Array.TrueForAll(new[]{"buddy=blue","gaze=0","rhythm=0","coat=ragdoll"},
+                        s=>Array.IndexOf(File.ReadAllLines(prefs),s)>=0),"save companion, gaze and daily settings");
+                }
+                using (var form=new PetWindow(root))
+                {
+                    var win=(CompanionWindow)typeof(PetWindow).GetField("companion",flags).GetValue(form);
+                    var c=(Cat)typeof(PetWindow).GetField("buddy",flags).GetValue(form);
+                    var a=(Cat)typeof(PetWindow).GetField("cat",flags).GetValue(form);
+                    var pair=(Cat.Pair)typeof(PetWindow).GetField("pair",flags).GetValue(form);
+                    Test(c.Appearance==Look.Blue && !a.FollowEyes && !c.DailyRhythm && !win.Visible,
+                        "restore a second cat without showing the test windows");
+                    rebuild.Invoke(form,null);
+                    var menu=((ContextMenuStrip)tray.GetValue(form)).Items;
+                    var friends=Entry(menu,"猫伙伴","Companion").DropDownItems;
+                    Test(Windows.Passes(win.Handle),"companion inherits click-through");
+                    Entry(menu,"鼠标穿透","Click through").PerformClick();
+                    Test(!Windows.Passes(win.Handle),"turn off click-through on both windows");
+                    Entry(friends,"碰一碰鼻子","Touch noses").PerformClick();
+                    using (var layer=new Layer(a.Scale))
+                    {
+                        bool touch=false;
+                        for(int i=0;i<350 && pair.Active;i++)
+                        {
+                            pair.Tick(.04);
+                            layer.Present(form.Handle,a);
+                            win.DrawPet(c);
+                            if (a.PoseNow==Pose.Nuzzle && c.PoseNow==Pose.Nuzzle && a.Progress>.4) touch=true;
+                        }
+                        Test(touch && !win.Visible && !form.Visible,"touch noses in two hidden layered windows");
+                    }
+                    Entry(friends,"单猫模式","One cat").PerformClick();
+                    Test(win.IsDisposed && Array.IndexOf(File.ReadAllLines(prefs),"buddy=off")>=0,
+                        "return to one cat and release the companion window");
                 }
             }
             finally { Directory.Delete(root,true); }
@@ -715,6 +910,8 @@ namespace SillCat
                 Playtime();
                 Artwork();
                 NewMoves();
+                Daily();
+                Friends();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();
                 Console.WriteLine(passes+" checks passed");

@@ -8,14 +8,19 @@ enum class Breed {Ginger,Blue,Ragdoll};
 struct Groom {
     Canvas &canvas;
     Breed breed=Breed::Ginger;
-    float sweep=0,otherEar=0;
+    float sweep=0,otherEar=0,mouth=0,sun=0,lookX=0,lookY=0;
     // Soft window light from upper left. Keep a warm bounce on the underside.
     V light(V n,V color,float ambient){
         n=canvas.view(n);
         float c=n.dot({-.34f,-.72f,.60f});
         float energy=.76f+.315f*c+.062f*max(0.f,1-abs(n.z));
         V rim=V{28,22,15}*sq(sat(.85f-n.z))*sat(-n.y);
-        return color*(energy*ambient)+rim;
+        V base=color*(energy*ambient)+rim;
+        if(sun>0){
+            float beam=sun*sat(.16f+.88f*n.dot({.61f,-.75f,.24f}));
+            base=base+V{57,33,4}*beam+V{13,3,-13}*sun;
+        }
+        return base;
     }
     struct Hair {
         V color;
@@ -208,7 +213,7 @@ struct Groom {
         auto pos=[&](float x,float y,float z){return c+f({x,y,z});};
         for(int i:{-1,1})ear(c,f,i,i<0?flick:-.4f*flick+otherEar);
         volume(41,c,{blue()?24.8f:22.f,blue()?21.8f:20.f,20.8f},f,Coat::Head,ginger,4.2f,{},1.05f);
-        volume(42,pos(0,13,19),{9,5.5,7},f,Coat::Chin,ivory,1.9f,{0,1,-.3f});
+        volume(42,pos(0,13+mouth*12,19-mouth),{9,5.5,7},f,Coat::Chin,ivory,1.9f,{0,1,-.3f});
         volume(43,pos(0,3,19),{5.8f,7,6.5f},f,Coat::Plain,{236,167,96},1.3f,{0,-1,-.2f});
         for(int side:{-1,1}){
             float v=side;
@@ -234,8 +239,8 @@ struct Groom {
                         color=mix(V{81,93,46},V{178,190,106},value);
                         if(blue())color=mix(V{145,68,13},V{255,194,56},value);
                         if(rag())color=mix(V{22,75,139},V{98,204,255},value);
-                        if(sq((u-.04f)/.41f)+sq(y/4.1f)<1)color={21,23,16};
-                        if(sq(u+.26f)+sq((y+1.9f)/4.f)<.047f)color=ivory;
+                        if(sq((u-.04f-lookX)/.41f)+sq((y-lookY)/4.1f)<1)color={21,23,16};
+                        if(sq(u+.26f-lookX*.45f)+sq((y+1.9f-.4f*lookY)/4.f)<.047f)color=ivory;
                     }
                     V pt=line+f.y*y;
                     canvas.stroke(pt,pt,.46f,color,1);
@@ -259,6 +264,24 @@ struct Groom {
                 canvas.stroke(root,root+f.x*.37f,.8f,{124,78,53});
                 canvas.curve(root,pos(16*v,y-1,33),pos(25*v,y-8+i*2,36),
                              pos(v*(34-i),y-7+i*5,37-i*1.9f),.54f,ivory);
+            }
+        }
+        if(mouth>.02f){
+            // Open the jaw beneath the muzzle. The tongue curls forward as
+            // the lips part, leaving a dark rim and two small upper canines.
+            float height=6.6f*mouth;
+            for(float y=-1;y<=1;y+=.055f)for(float x=-1;x<=1;x+=.053f){
+                if(x*x+y*y>=1)continue;
+                V shade=mix(V{51,19,27},V{129,48,59},sat(.45f+.55f*y));
+                float z=26.9f-.8f*x*x;
+                if(sq(x/.79f)+sq((y-.62f)/.57f)<1){
+                    shade=mix(V{191,76,98},V{255,158,162},sat(.68f+y*.4f-abs(x)*.62f));
+                    if(abs(x)<.055f && y<.54f)shade=shade*.8f;
+                    z+=.6f;
+                }
+                if(y<-.12f && abs(abs(x)-.68f)<.24f*(-.12f-y))shade=ivory;
+                V pt=pos(8.2f*x,12+height*(y+1),z);
+                canvas.stroke(pt,pt,.55f,shade);
             }
         }
         if(lick>.04f)volume(58,pos(0,13+lick*2,27),{3.2f,1.6f+lick*3,2},f,

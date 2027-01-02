@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyVersion("0.6.0.0")]
+[assembly: AssemblyFileVersion("0.6.0.0")]
 
 namespace SillCat
 {
@@ -30,7 +30,7 @@ namespace SillCat
         }
     }
 
-    internal sealed class PetWindow : Form
+    internal sealed partial class PetWindow : Form
     {
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
         readonly NotifyIcon tray = new NotifyIcon();
@@ -75,7 +75,10 @@ namespace SillCat
             cat.Memory=Habits.Load(habits);
             cat.Display=DisplayIndex(screen);
             cat.Hour=DateTime.Now.Hour;
+            cat.FollowEyes=gaze;
+            cat.DailyRhythm=rhythm;
             layer = new Layer(cat.Scale);
+            ConfigureBuddy(companionLook);
             using (var b = Art.Badge(40))
             {
                 IntPtr handle = b.GetHicon();
@@ -116,6 +119,7 @@ namespace SillCat
         {
             base.OnShown(e);
             tray.Visible = true;
+            ShowBuddy();
             Windows.Place(Handle,top);
             layer.Present(Handle,cat);
             last=time.Elapsed.TotalSeconds;
@@ -129,6 +133,11 @@ namespace SillCat
                 if (!File.Exists(prefs)) return;
                 foreach (string line in File.ReadAllLines(prefs))
                 {
+                    if (line=="buddy=ginger") companionLook=Look.Ginger;
+                    if (line=="buddy=blue") companionLook=Look.Blue;
+                    if (line=="buddy=ragdoll") companionLook=Look.Ragdoll;
+                    if (line=="gaze=0") gaze=false;
+                    if (line=="rhythm=0") rhythm=false;
                     if (line=="windows=1") walkWindows=true;
                     if (line=="play=0") playful=false;
                     if (line=="coat=classic") coat=Look.Classic;
@@ -155,6 +164,8 @@ namespace SillCat
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
                 File.WriteAllLines(prefs,new string[]{ "coat="+coat.ToString().ToLowerInvariant(), "size="+size, "climb="+(climbing?1:0),
                     "top="+(top?1:0), "through="+(through?1:0), "temper="+personality,
+                    "buddy="+(companionLook.HasValue?companionLook.Value.ToString().ToLowerInvariant():"off"),
+                    "gaze="+(gaze?1:0),"rhythm="+(rhythm?1:0),
                     "windows="+(walkWindows?1:0), "play="+(playful?1:0) });
             }
             catch (IOException) { }
@@ -198,8 +209,14 @@ namespace SillCat
                 playful=!playful;
                 cat.Playful=playful;
                 if (!playful) cat.StopPlay();
+                if (buddy!=null)
+                {
+                    buddy.Playful=playful;
+                    if (!playful) buddy.StopPlay();
+                }
                 Save();
             },playful);
+            MakeDailyMenu(sub);
             sub.Add(new ToolStripSeparator());
             Add(sub,T("沿窗口散步","Walk on windows"),delegate
             {
@@ -257,6 +274,7 @@ namespace SillCat
             Add(sub,T("清除所有小窝与习惯","Forget all homes and habits"),delegate
             {
                 cat.Forget();
+                if (buddy!=null) buddy.Forget();
                 cat.Memory.Save(habits);
             },false);
         }
@@ -275,6 +293,10 @@ namespace SillCat
             {
                 var actions=Add(items,T("小动作","Actions"),null,false);
                 actions.Enabled=cat.CanInterrupt;
+                Add(actions.DropDownItems,T("打哈欠","Yawn"),delegate { Play(Pose.Yawn); },false);
+                Add(actions.DropDownItems,T("挠挠耳朵","Scratch an ear"),delegate { Play(Pose.Scratch); },false);
+                Add(actions.DropDownItems,T("晒太阳","Bask in the sun"),delegate { Play(Pose.Bask); },false);
+                actions.DropDownItems.Add(new ToolStripSeparator());
                 Add(actions.DropDownItems,T("转个身","Turn around"),delegate { Play(Pose.Pivot); },false);
                 Add(actions.DropDownItems,T("听一听","Listen"),delegate { Play(Pose.Listen); },false);
                 Add(actions.DropDownItems,T("侧卧小睡","Nap on one side"),delegate { Play(Pose.Sprawl); },false);
@@ -283,6 +305,7 @@ namespace SillCat
                 Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
                 Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
             }
+            MakeCompanionMenu(items);
             MakePlayMenu(items);
             MakeHabitsMenu(items);
             var coats=Add(items,T("外观","Appearance"),null,false).DropDownItems;
@@ -296,6 +319,7 @@ namespace SillCat
                 climbing=!climbing;
                 generation++;
                 cat.SetSteps(new Point[0]);
+                if (buddy!=null) buddy.SetSteps(new Point[0]);
                 nextRead=0;
                 Save();
             },climbing);
@@ -303,15 +327,17 @@ namespace SillCat
             {
                 top=!top;
                 Windows.Place(Handle,top);
+                ShowBuddy();
                 nextCheck=0;
                 Save();
             },top);
             Add(items,T("鼠标穿透","Click through"),delegate
             {
                 through=!through;
-                cat.Pointer(Point.Empty,0,false);
+                PointerLeft();
                 sampled=false;
                 Windows.ClickThrough(Handle,through);
+                if (companion!=null) companion.SetPass(through);
                 Save();
             },through);
             var sizes = Add(items,T("大小","Size"),null,false).DropDownItems;
@@ -341,13 +367,14 @@ namespace SillCat
         void Toggle()
         {
             hidden=!hidden;
-            cat.Pointer(Point.Empty,0,false);
+            PointerLeft();
             nextFrameRead=0;
-            if (hidden) Hide();
+            if (hidden) { Hide(); ShowBuddy(); }
             else
             {
                 Show();
                 Windows.Place(Handle,top);
+                ShowBuddy();
                 nextCheck=0;
                 layer.Present(Handle,cat);
             }
@@ -366,6 +393,7 @@ namespace SillCat
             cat.Resize(screen.WorkingArea,Windows.Scale(screen,size),x);
             layer.Dispose();
             layer=new Layer(cat.Scale);
+            if (buddy!=null) ResetBuddy();
             generation++;
             nextFrameRead=nextRead=nextCheck=0;
         }
@@ -383,7 +411,11 @@ namespace SillCat
                 {
                     BeginInvoke((Action)delegate
                     {
-                        if (climbing && request==generation) cat.SetSteps(icons);
+                        if (climbing && request==generation)
+                        {
+                            cat.SetSteps(icons);
+                            if (buddy!=null) buddy.SetSteps(icons);
+                        }
                     });
                 }
                 catch (InvalidOperationException) { } // Already closing.
@@ -395,6 +427,7 @@ namespace SillCat
         {
             Screen current=Array.Find(Screen.AllScreens,s=>s.DeviceName==screen.DeviceName) ?? Screen.PrimaryScreen;
             cat.Hour=DateTime.Now.Hour;
+            if (buddy!=null) buddy.Hour=cat.Hour;
             if (screen.DeviceName!=current.DeviceName || cat.Display!=DisplayIndex(current) || cat.Area!=current.WorkingArea ||
                 Math.Abs(cat.Scale-Windows.Scale(current,size))>.001)
                 MoveTo(current,cat.X);
@@ -405,8 +438,9 @@ namespace SillCat
             {
                 if (WindowState==FormWindowState.Minimized) WindowState=FormWindowState.Normal;
                 if (!Visible) Show();
-                Windows.Place(Handle,top);
+                Windows.Place(Handle,top,companion!=null && companion.IsHandleCreated?companion.Handle:IntPtr.Zero);
             }
+            ShowBuddy();
         }
 
         void Frame(object sender, EventArgs args)
@@ -426,7 +460,7 @@ namespace SillCat
             }
             if (covered || menu.Visible)
             {
-                cat.Pointer(Point.Empty,0,false);
+                PointerLeft();
                 sampled=false; nextFrameRead=0; timer.Interval=180;
                 return;
             }
@@ -449,38 +483,49 @@ namespace SillCat
                 else
                 {
                     Track(cursor);
-                    if (dragged) cat.Tick(dt);
+                    if (dragged) heldCat.Tick(dt);
                 }
             }
             else
             {
                 if (sampled && dt>0 && cursor!=previous && !through)
                 {
-                    bool available=Math.Abs(cursor.X-cat.X)<425*cat.Scale && Math.Abs(cursor.Y-cat.Y)<139*cat.Scale &&
-                                   Desktop.CanPlay(cursor,Handle);
+                    bool close=Nearby(cat,cursor) || (buddy!=null && Nearby(buddy,cursor));
+                    bool available=close && Desktop.CanPlay(cursor,Handle,companion==null?IntPtr.Zero:companion.Handle);
                     double dx=cursor.X-previous.X, dy=cursor.Y-previous.Y;
-                    cat.Pointer(cursor,Math.Sqrt(dx*dx+dy*dy)/(cat.Scale*dt),available);
+                    double speed=Math.Sqrt(dx*dx+dy*dy)/(cat.Scale*dt);
+                    cat.Pointer(cursor,speed,available);
+                    if (buddy!=null) buddy.Pointer(cursor,speed,available);
                 }
                 previous=cursor;
                 sampled=true;
                 // Refresh once when the cat looks up. Reuse an in-flight geometry read.
                 // The animation thread never waits on Explorer.
-                if (cat.Looking && !checkingJump && climbing)
+                bool looking=cat.Looking || (buddy!=null && buddy.Looking);
+                if (looking && !checkingJump && climbing)
                 {
                     checkingJump=true;
                     RefreshSteps();
                     nextRead=now+7;
                 }
-                if (!cat.Looking) checkingJump=false;
-                cat.Tick(dt);
-                timer.Interval=cat.Sleeping ? 100 : cat.PoseNow==Pose.Watch ? 62 : 31;
+                if (!looking) checkingJump=false;
+                if (pair==null) cat.Tick(dt);
+                else pair.Tick(dt);
+                timer.Interval=buddy==null?Interval(cat):Math.Min(Interval(cat),Interval(buddy));
             }
             layer.Present(Handle,cat);
+            if (companion!=null) companion.DrawPet(buddy);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            BeginPress(cat,e);
+        }
+
+        void BeginPress(Cat pet, MouseEventArgs e)
+        {
+            if (held) return;
             if (e.Button==MouseButtons.Right)
             {
                 menu.Show(Cursor.Position);
@@ -488,7 +533,8 @@ namespace SillCat
             }
             if (e.Button!=MouseButtons.Left) return;
             press=Cursor.Position;
-            downX=cat.X; downY=cat.Y;
+            heldCat=pet;
+            downX=pet.X; downY=pet.Y;
             held=Capture=true;
             dragged=false;
         }
@@ -497,7 +543,7 @@ namespace SillCat
         {
             int dx=p.X-press.X, dy=p.Y-press.Y;
             dragged=dragged || Math.Abs(dx)+Math.Abs(dy)>=5;
-            if (dragged) cat.Carry(downX+dx,downY+dy);
+            if (dragged) heldCat.Carry(downX+dx,downY+dy);
         }
 
         void FinishDrag(Point cursor)
@@ -505,17 +551,18 @@ namespace SillCat
             if (!held) return;
             Track(cursor);
             held=Capture=false;
-            if (!dragged) cat.Pet();
+            Cat pet=heldCat; heldCat=null;
+            if (!dragged) pet.Pet();
             else
             {
                 Screen next=Screen.FromPoint(cursor);
                 if (next.DeviceName!=screen.DeviceName)
                 {
-                    MoveTo(next,cursor.X);
-                    cat.Carry(cursor.X,cursor.Y+52*cat.Scale);
+                    MoveTo(next,pet==cat ? cursor.X : next.WorkingArea.Left+next.WorkingArea.Width*.4);
+                    pet.Carry(cursor.X,cursor.Y+52*pet.Scale);
                 }
                 if (walkWindows) ReadFrame();
-                cat.Release();
+                pet.Release();
             }
             nextCheck=0;
         }
@@ -531,6 +578,7 @@ namespace SillCat
             if (disposing)
             {
                 timer.Dispose();
+                if (companion!=null) companion.Dispose();
                 if (cat!=null) cat.Memory.Save(habits);
                 tray.Visible=false;
                 tray.Dispose();

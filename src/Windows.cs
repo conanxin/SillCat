@@ -71,7 +71,7 @@ namespace SillCat
 
         // Insert just above the desktop icon host, below normal application windows.
         // Re-resolve after Win+D and shell restarts. Never reparent into Explorer.
-        internal static void Place(IntPtr h, bool top)
+        internal static void Place(IntPtr h, bool top, IntPtr companion=default(IntPtr))
         {
             const uint flags = 0x0013; // SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
             bool above = (GetWindowLong(h,Style) & 8) != 0;
@@ -85,7 +85,7 @@ namespace SillCat
             IntPtr root = list == IntPtr.Zero ? GetShellWindow() : GetAncestor(list,2);
             if (root == IntPtr.Zero) return;
             IntPtr before = GetWindow(root,3); // GW_HWNDPREV
-            if (before == h) return;
+            if (before == h || (companion!=IntPtr.Zero && before==companion && GetWindow(companion,3)==h)) return;
             if (before != IntPtr.Zero && (GetWindowLong(before,Style) & 8) != 0) before=IntPtr.Zero;
             SetWindowPos(h,before,0,0,0,0,flags);
         }
