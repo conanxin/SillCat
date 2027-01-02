@@ -1,0 +1,108 @@
+#include "rig.h"
+namespace fur {
+void link(Groom &g,int seed,V a,V b,float radius,float fluff,V col,float brightness,Coat coat,int density){
+    V d=b-a;
+    g.volume(seed,(a+b)*.5f,{max(radius,d.len()*.52f+radius*.38f),radius,radius*.91f},
+        Basis::along(d),coat,col,fluff,{.94f,.08f,0},brightness,density);
+}
+
+void leg(Groom &g,const Rig &r,int i){
+    bool rear=i<2, near=i%2;
+    float side=near?1.f:-1.f,lum=near?1.f:.79f;
+    int id=60+i*9;
+    float u=r.twist;
+    V down={0,cosf(u),sinf(u)},across={0,-sinf(u),cosf(u)};
+    V hip=(rear?r.hip:r.chest)+across*(side*13.f);
+    V foot=r.paws[i];
+    V d=foot-hip;
+    float gap=d.dot(down);
+    float fold=sat((74-gap)*.024f);
+    V knee,hock;
+    if(rear){
+        knee=hip+down*(19-11*fold)+ex*(12+fold*14+d.x*.25f)+across*(side*2);
+        hock=mix(hip,foot,.67f)-ex*(19+fold*7)+down*(1-fold*9);
+        link(g,id,hip-down*10,knee,15,7,ginger,lum,Coat::Flank,11500);
+        link(g,id+1,knee,hock,10,5,ginger,lum,Coat::Leg,5100);
+    }else{
+        knee=mix(hip,foot,.4f)-ex*(7+fold*8)+down*(4+fold*7);
+        if(near)knee=mix(knee,hip+V{4,28,6}+ex*(d.x*.39f),r.wave);
+        hock=mix(knee,foot,.8f)-ex*4-down*3;
+        link(g,id,hip-down*12,knee,11,7,ginger,lum,Coat::Plain,6500);
+        link(g,id+1,knee,hock,7,4,ginger,lum,Coat::Leg,3800);
+    }
+    V ankle=foot-ex*3-down*3;
+    link(g,id+2,hock,ankle,5.5f,2.7f,{237,170,94},lum,Coat::Leg,3000);
+    link(g,id+3,mix(hock,ankle,rear?.63f:.1f),foot,5.1f,1.4f,cream,lum,Coat::Sock,1900);
+    Basis basis={ex,down,across};
+    g.volume(id+4,foot,{8.1f,5.2f,6.2f},basis,Coat::Sock,ivory,1.24f,{1,0,0},lum,1800);
+    for(int k=-1;k<=1;k++){
+        g.volume(id+6+k,foot+ex*(6-abs(k))+down+across*(3.2f*k),
+            {3.6f,4.6f,2.3f},basis,Coat::Sock,ivory,1.05f,{1,0,0},lum,590);
+    }
+}
+void render(Canvas &can,const string &name,float t){
+    Rig r=pose(name,t);
+    Groom g{can};
+    V hips=r.hip,shoulder=r.chest;
+    Basis body=Basis::along(shoulder-hips);
+    V y=body.y*cosf(r.twist)+body.z*sinf(r.twist);
+    V z=body.z*cosf(r.twist)-body.y*sinf(r.twist);
+    body.y=y;body.z=z;
+    V mid=mix(hips,shoulder,.48f);
+    float length=(shoulder-hips).len();
+    g.volume(1,mid,{length*.5f+23,26+4*r.curl,23},body,
+        Coat::Back,ginger,10,{-1,.79f,0},1,55000);
+    g.volume(2,hips-body.x*1.2f,{26,27,21},body,
+        Coat::Flank,ginger,10,{-1,.71f,0},.96f,25500);
+    g.volume(3,mid+y*14,{length*.46f+6,15,19},body,
+        Coat::Belly,cream,8,{-.62f,.92f,0},.89f,24000);
+    V neck=mix(shoulder,r.head,.48f);
+    g.volume(4,neck,{(r.head-shoulder).len()*.52f+14,23,21},
+        Basis::along(r.head-shoulder),Coat::Chest,ginger,8.5f,{-1,.35f,0},1.03f,31000);
+    g.volume(5,shoulder+body.x*3,{21,28,21},body,Coat::Chest,
+        {224,141,64},10,{-.18f,.92f,0},.98f,26000);
+    for(int i=0;i<4;i++)leg(g,r,i);
+    g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
+    g.head(r.head,r.yaw,r.pitch,r.roll,r.blink,r.flick,r.tongue);
+}
+struct Clip { string name;int frames;bool loop; };
+const vector<Clip> clips={
+    {"Walk",24,true},{"Watch",24,true},{"Wash",24,false},{"Groom",24,false},
+    {"Nap",16,true},{"Paw",16,false},{"Love",16,false},{"Aim",8,false},
+    {"Gather",6,false},{"Leap",16,false},{"Land",6,false},{"Carry",12,true},
+    {"Stretch",32,false},{"Roll",40,false},{"Settle",8,false},{"Lie",10,false},
+    {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false}
+};
+void bake(Clip c,string out){
+    int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;
+    Bytes image(W*cols*H*rows*4);
+    #pragma omp parallel for schedule(dynamic)
+    for(int i=0;i<c.frames;i++){
+        Canvas canvas;
+        render(canvas,c.name,float(i)/(c.frames-(c.loop?0:1)));
+        canvas.copy(image,cols*W,(i%cols)*W,(i/cols)*H);
+    }
+    png(out+"/"+c.name+".png",W*cols,H*rows,image);
+    fprintf(stderr,"%s: %d frames\n",c.name.c_str(),c.frames);
+}
+}
+int main(int argc,char **args){
+    using namespace fur;
+    if(argc==2&&string(args[1])=="--proof"){
+        Bytes image(W*3*H*4*4);
+        vector<pair<string,float>> samples={{"Walk",0},{"Walk",.21f},{"Watch",.2f},
+          {"Wash",.53f},{"Groom",.45f},{"Nap",.35f},
+          {"Stretch",.62f},{"Roll",.47f},{"Paw",.42f},
+          {"Gather",1},{"Leap",.52f},{"Love",.41f}};
+        #pragma omp parallel for
+        for(int i=0;i<12;i++){
+            Canvas can;
+            render(can,samples[i].first,samples[i].second);
+            can.copy(image,W*3,(i%3)*W,(i/3)*H);
+        }
+        png("build/proof.png",W*3,H*4,image);
+        return 0;
+    }
+    for(auto &clip:clips)
+        if(argc==1||clip.name==args[1])bake(clip,"assets/ginger");
+}

@@ -34,10 +34,11 @@ namespace SillCat
         Graphics graphics;
         Size size;
         double scale;
+        readonly Longhair art=new Longhair();
         internal Layer(double scale)
         {
             this.scale = scale;
-            size = new Size((int)Math.Ceiling(Art.Width * scale)+2,(int)Math.Ceiling(Art.Height * scale)+2);
+            size = new Size((int)Math.Ceiling(Longhair.Width * scale)+2,(int)Math.Ceiling(Longhair.Height * scale)+2);
             var header = new Header { size = 40, width = size.Width, height = -size.Height, planes = 1, bpp = 32 };
             try
             {
@@ -56,11 +57,11 @@ namespace SillCat
 
         internal void Present(IntPtr h, Cat cat)
         {
-            int pivot = cat.Face > 0 ? Art.Pivot : Art.Width-Art.Pivot;
-            int x = (int)Math.Round(pivot*scale)+1, y = (int)Math.Round(Art.Floor*scale)+1;
+            int pivot = cat.Face > 0 ? Longhair.Pivot : Longhair.Width-Longhair.Pivot;
+            int x = (int)Math.Round(pivot*scale)+1, y = (int)Math.Round(Longhair.Floor*scale)+1;
             var dest = new Point((int)Math.Round(cat.X)-x,(int)Math.Round(cat.Y)-y);
             graphics.Clear(Color.Transparent);
-            Art.Draw(graphics,x,y,scale,cat.Face,cat.PoseNow,cat.Clock,cat.Age,cat.Stride,cat.Flight);
+            art.Draw(graphics,x,y,cat);
             graphics.Flush(System.Drawing.Drawing2D.FlushIntention.Sync);
             Point zero=Point.Empty;
             var blend=new Blend { opacity=255, alpha=1 };
@@ -70,6 +71,7 @@ namespace SillCat
 
         public void Dispose()
         {
+            art.Dispose();
             if (graphics != null) { graphics.Dispose(); graphics=null; }
             if (pixels != null) { pixels.Dispose(); pixels=null; }
             if (old != IntPtr.Zero) { SelectObject(dc,old); old=IntPtr.Zero; }

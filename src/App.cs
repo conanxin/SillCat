@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyFileVersion("0.2.0.0")]
 
 namespace SillCat
 {
@@ -43,7 +43,8 @@ namespace SillCat
         Cat cat;
         Icon badge;
         Layer layer;
-        bool hidden, through, top, climbing = true, held, dragged, covered;
+        bool checkingJump;
+        bool hidden, through, top, climbing = true, held, dragged, covered, classic;
         int size = 1, generation, reading;
         double last, nextCheck, nextRead, downX, downY;
         Point press, previous;
@@ -60,6 +61,7 @@ namespace SillCat
             ReadPreferences();
             screen = Screen.PrimaryScreen;
             cat = new Cat(screen.WorkingArea,Windows.Scale(screen,size),Environment.TickCount);
+            cat.LongCoat=!classic;
             layer = new Layer(cat.Scale);
             using (var b = Art.Badge(40))
             {
@@ -114,6 +116,7 @@ namespace SillCat
                 if (!File.Exists(prefs)) return;
                 foreach (string line in File.ReadAllLines(prefs))
                 {
+                    if (line=="coat=classic") classic=true;
                     if (line=="size=0") size=0;
                     if (line=="size=2") size=2;
                     if (line=="climb=0") climbing=false;
@@ -130,7 +133,7 @@ namespace SillCat
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
-                File.WriteAllLines(prefs,new string[]{ "size="+size, "climb="+(climbing?1:0),
+                File.WriteAllLines(prefs,new string[]{ "coat="+(classic?"classic":"ginger"), "size="+size, "climb="+(climbing?1:0),
                     "top="+(top?1:0), "through="+(through?1:0) });
             }
             catch (IOException) { }
@@ -146,6 +149,21 @@ namespace SillCat
             return item;
         }
 
+        void SelectCoat(bool useClassic)
+        {
+            if (classic==useClassic) return;
+            classic=useClassic;
+            cat.ChangeCoat(!classic);
+            nextRead=0;
+            Save();
+        }
+
+        void Play(Pose action)
+        {
+            if (hidden) Toggle();
+            cat.Perform(action);
+        }
+
         void MakeMenu()
         {
             while (menu.Items.Count>0) menu.Items[0].Dispose();
@@ -156,6 +174,17 @@ namespace SillCat
                 cat.Explore();
             },false);
             Add(items,T("打个盹","Stay asleep"),delegate { cat.Rest(!cat.Quiet); },cat.Quiet);
+            if (!classic)
+            {
+                var actions=Add(items,T("小动作","Actions"),null,false);
+                actions.Enabled=cat.PoseNow!=Pose.Leap && cat.PoseNow!=Pose.Carry;
+                Add(actions.DropDownItems,T("伸个懒腰","Stretch"),delegate { Play(Pose.Stretch); },false);
+                Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
+                Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
+            }
+            var coats=Add(items,T("外观","Appearance"),null,false).DropDownItems;
+            Add(coats,T("长毛橘猫","Ginger longhair"),delegate { SelectCoat(false); },!classic);
+            Add(coats,T("插画猫","Classic illustration"),delegate { SelectCoat(true); },classic);
             items.Add(new ToolStripSeparator());
             Add(items,T("把图标当台阶","Climb desktop icons"),delegate
             {
@@ -284,7 +313,11 @@ namespace SillCat
             {
                 timer.Interval=24;
                 if ((Control.MouseButtons & MouseButtons.Left)==0) FinishDrag(cursor);
-                else Track(cursor);
+                else
+                {
+                    Track(cursor);
+                    if (dragged) cat.Tick(dt);
+                }
             }
             else
             {
@@ -292,6 +325,15 @@ namespace SillCat
                     Math.Abs(cursor.Y-cat.Y)<120*cat.Scale && Desktop.CanPlay(cursor,Handle))
                     cat.Notice(cursor);
                 previous=cursor;
+                // Refresh once when the cat looks up. Reuse an in-flight geometry read.
+                // The animation thread never waits on Explorer.
+                if (cat.Looking && !checkingJump && climbing)
+                {
+                    checkingJump=true;
+                    RefreshSteps();
+                    nextRead=now+7;
+                }
+                if (!cat.Looking) checkingJump=false;
                 cat.Tick(dt);
                 timer.Interval=cat.PoseNow==Pose.Nap ? 100 : cat.PoseNow==Pose.Watch ? 62 : 31;
             }

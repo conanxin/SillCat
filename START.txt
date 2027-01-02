@@ -1,8 +1,14 @@
-SillCat 0.1.0  |  窗台猫
+SillCat 0.2.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
 解压到任意文件夹，双击 SillCat.exe。没有安装向导，也不会自动开机启动。
 如果工作窗口挡住它，按 Win+D 看桌面。重复启动只会保留一只猫。
+
+旧版用户请先从通知区域退出旧版，再打开新程序。
+
+新版默认显示长毛橘猫。右键猫或通知区域图标，打开“小动作”，
+可以试试伸懒腰、翻身和舔毛。如果它站在图标上，会先跳下来再伸展或翻身。
+“外观”菜单可以切换回原来的插画猫。
 
 试一试
   1. 在任务栏上方约一格的位置摆一个文件夹，再往斜上方一格摆第二个。
@@ -14,8 +20,9 @@ https://github.com/conanxin/SillCat
 移除时，从通知区域退出并删除程序。可选清理 %LOCALAPPDATA%\SillCat。
 
 Windows 10/11 · .NET Framework 4.8 or newer
-Extract and run SillCat.exe. Press Win+D to see the desktop.
+Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the desktop.
 Place one folder just above the taskbar and another a row higher.
 Right-click the tray cat and choose Go exploring, or drag the cat onto a folder.
 Click to pet. Right-click the cat or tray icon for settings and Quit.
+Choose Actions to stretch, roll or groom. Choose Appearance to switch coats.
 In click-through mode, use the tray icon to turn it off.

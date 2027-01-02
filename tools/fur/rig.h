@@ -1,0 +1,188 @@
+#pragma once
+#include "groom.h"
+namespace fur {
+struct Rig {
+    V hip={123,76,0},chest={212,79,0},head={249,58,0};
+    V tailA={80,68,0},tailB={60,125,0},tailEnd={22,116,0};
+    // Each pair is far, near. Paw centers are six units above contact.
+    V paws[4]={{108,154,-13},{133,154,14},{213,154,-12},{231,154,14}};
+    float yaw=1.17f,pitch=.12f,roll=0,blink=0,flick=0,tongue=0;
+    float sit=0,curl=0,twist=0,wave=0;
+};
+Rig blend(Rig r,const Rig &b,float t){
+    r.hip=mix(r.hip,b.hip,t);r.chest=mix(r.chest,b.chest,t);r.head=mix(r.head,b.head,t);
+    r.tailA=mix(r.tailA,b.tailA,t);r.tailB=mix(r.tailB,b.tailB,t);r.tailEnd=mix(r.tailEnd,b.tailEnd,t);
+    r.yaw=mix(r.yaw,b.yaw,t);r.pitch=mix(r.pitch,b.pitch,t);r.roll=mix(r.roll,b.roll,t);
+    r.blink=mix(r.blink,b.blink,t);r.flick=mix(r.flick,b.flick,t);r.tongue=mix(r.tongue,b.tongue,t);
+    r.sit=mix(r.sit,b.sit,t);r.curl=mix(r.curl,b.curl,t);
+    r.twist=mix(r.twist,b.twist,t);r.wave=mix(r.wave,b.wave,t);
+    for(int i=0;i<4;i++)r.paws[i]=mix(r.paws[i],b.paws[i],t);
+    return r;
+}
+Rig walking(float t){
+    Rig r;
+    const float stance=.625f;
+    for(int i=0;i<4;i++){
+        float phase=fmodf(t+(i%2?0:.5f)+(i<2?.19f:0),1.f);
+        float swing=sat((phase-stance)/(1-stance));
+        float x=phase<=stance ? 85*(stance*.5f-phase) : -85*stance*.5f*cosf(pi*swing);
+        float lift=(i<2?18.f:15.f)*sinf(pi*swing);
+        r.paws[i].x=(i<2?123:222)+x+(i%2?0:-1);
+        r.paws[i].y=154-lift;
+    }
+    r.hip.y+=2.7f*sinf(2*tau*(t+.19f)); r.chest.y+=2.6f*sinf(2*tau*t);
+    r.head.y+=1.7f*sinf(2*tau*t-.72f);r.pitch+=.032f*sinf(2*tau*t);
+    r.tailB.y+=7*sinf(tau*t-.5f);r.tailEnd.y+=11*sinf(tau*t-1.29f);
+    r.tailEnd.x+=3*cosf(tau*t);
+    return r;
+}
+
+Rig sitting(float t=0){
+    float u=sinf(tau*t);
+    Rig r;r.sit=1;
+    r.hip={139,109,0};r.chest={189,84+u*1.6f,0};r.head={201,51+u*1.3f,0};
+    r.paws[0]={163,154,-16};r.paws[1]={171,154,20};
+    r.paws[2]={195,154,-15};r.paws[3]={187,154,14};
+    r.tailA={98,143,-6};r.tailB={55,144,11};r.tailEnd={29+3*u,129+9*u,22};
+    r.yaw=.59f-.47f*sinf(tau*t);r.pitch=-.03f+.045f*u;
+    r.flick=3*sinf(tau*t*4)*bump((t-.72f)*10);
+    r.blink=bump((t-.36f)*25);
+    return r;
+}
+Rig asleep(float t=0){
+    float s=sinf(tau*t);
+    Rig r;r.curl=1;
+    r.hip={138,121+.8f*s,0};r.chest={186,123+s*1.65f,2};r.head={212,133+.63f*s,14};
+    r.yaw=.36f;r.pitch=.24f;r.roll=.29f;r.blink=1;
+    r.paws[0]={154,153,-15};r.paws[1]={169,153,18};
+    r.paws[2]={198,154,-3};r.paws[3]={189,154,21};
+    r.tailA={66,143,39};r.tailB={133,153,57};r.tailEnd={180+3*s,147,41};
+    r.flick=4*sinf(tau*t*3)*bump((t-.63f)*12);
+    return r;
+}
+Rig crouching(){
+    Rig r;r.hip={134,107,0};r.chest={199,104,0};r.head={233,73,0};r.pitch=-.32f;
+    r.tailA={77,78,0};r.tailB={86,143,1};r.tailEnd={26,134,5};
+    r.paws[0].x=125;r.paws[1].x=147;r.paws[2].x=202;r.paws[3].x=218;
+    return r;
+}
+// A desktop icon is much narrower than a walking stride. Tuck the feet
+// near the anchor and fold the back legs before leaving or touching down.
+Rig compact(){
+    Rig r=crouching();
+    r.hip={141,103,0};r.chest={183,102,0};r.head={213,76,0};
+    r.paws[0].x=150;r.paws[1].x=159;r.paws[2].x=186;r.paws[3].x=194;
+    r.tailA={102,87,0};r.tailB={61,134,0};r.tailEnd={30,120,0};
+    return r;
+}
+Rig pose(const string &name,float t){
+    Rig r;float wave=sinf(tau*t);
+    if(name=="Walk")return walking(t);
+    if(name=="Watch")return sitting(t);
+    if(name=="Nap")return asleep(t);
+    if(name=="Settle")return blend(r,sitting(),ease(t));
+    if(name=="Lie")return blend(sitting(),asleep(),ease(t));
+    if(name=="Wash"||name=="Groom"){
+        bool licking=name=="Groom";
+        r=sitting();
+        float activity=ramp(0,.22f,t)*ramp(1,.85f,t);
+        float lick=.5f-.5f*cosf(tau*t*3);
+        r.head=mix(r.head,licking?V{190,71+lick*8,21}:V{200,66+lick*6,6},activity);
+        r.pitch+=activity*(licking?.92f+.17f*lick:.37f*lick);
+        r.yaw-=activity*(licking?1.35f:.37f);
+        r.roll-=activity*(licking?.25f:.05f);
+        r.blink=activity;r.tongue=activity*lick;
+        if(!licking){
+            float wipe=.5f+.5f*sinf(t*tau*2);
+            r.paws[3]=mix(r.paws[3],V{194+wipe*5,90-22*wipe,33},activity);
+            r.wave=activity;
+        }
+        return r;
+    }
+    if(name=="Paw"){
+        r=sitting();float reach=ramp(0,.32f,t)*ramp(1,.49f,t);
+        r.head=r.head+V{14,1,0}*reach;r.yaw+=.57f*reach;
+        r.paws[3]=mix(r.paws[3],{269,88-18*sinf(pi*t),18},reach);
+        r.chest.x+=9*reach;r.wave=reach;
+        return r;
+    }
+    if(name=="Love"){
+        r=sitting();
+        float k=ramp(0,.27f,t)*ramp(1,.7f,t);
+        r.head=r.head+V{3*wave,-5,0}*k;
+        r.yaw-=.35f*k;r.pitch-=.29f*k;r.roll=-.26f*k+.08f*wave;r.blink=k;
+        r.tailEnd.y-=20*k;
+        return r;
+    }
+    if(name=="Stretch"){
+        Rig s=r;
+        s.hip={123,74,0};s.chest={202,117,0};s.head={242,122,1};
+        s.pitch=.27f;s.yaw=1.06f;s.blink=.94f;
+        s.tailA={94,40,0};s.tailB={71,8,5};s.tailEnd={39,34,6};
+        s.paws[2]={265,154,-18};s.paws[3]={278,154,19};
+        s.paws[0].x=104;s.paws[1].x=116;
+        s.chest.y+=4*sinf(t*pi);
+        if(t<.55f)return blend(asleep(),s,ramp(0,.53f,t));
+        return blend(s,r,ramp(.65f,1,t));
+    }
+    if(name=="Roll"){
+        r=asleep();
+        float k=ramp(0,.38f,t)*ramp(1,.62f,t);
+        r.twist=(2.58f+.22f*sinf(tau*t*2))*k;
+        r.hip.x-=8*k;r.chest.x+=7*k;
+        r.head=mix(r.head,V{229+wave*4,131,11},k);
+        r.roll-=1.78f*k;r.yaw+=.09f*k;r.pitch-=.17f*k;r.blink-=.87f*k;
+        r.tailA=mix(r.tailA,{82,122,0},k);
+        r.tailB=mix(r.tailB,{71,158,15},k);
+        r.tailEnd=mix(r.tailEnd,{37,129+9*wave,8},k);
+        for(int i=0;i<4;i++){
+            float kick=sinf(tau*t*3+i*1.4f);
+            V root=i<2?r.hip:r.chest;
+            V p={i<2?26+kick*7:9+kick*6,56+kick*10,(i%2?1.f:-1.f)*19};
+            float u=r.twist;
+            r.paws[i]=mix(r.paws[i],root+V{p.x,p.y*cosf(u)-p.z*sinf(u),
+                p.y*sinf(u)+p.z*cosf(u)},k);
+            r.paws[i].y=min(154.f,r.paws[i].y);
+        }
+        return r;
+    }
+    if(name=="PerchedLand"){
+        auto s=compact();s.pitch=.1f;s.head.y+=10;
+        return blend(s,sitting(),ease(t));
+    }
+    if(name=="PerchedAim"){
+        auto s=sitting();s.pitch-=.42f*ease(t);s.yaw+=.33f*ease(t);
+        s.head.y-=5*ease(t);s.tailEnd.y-=10*sinf(pi*t);return s;
+    }
+    if(name=="PerchedGather")return blend(pose("PerchedAim",1),compact(),ease(t));
+    if(name=="Aim"){
+        r.pitch-=.53f*ease(t);r.head.y-=7*ease(t);
+        r.tailEnd.y-=17*sinf(t*pi);r.flick=3*sinf(pi*t);
+        return r;
+    }
+    if(name=="Gather")return blend(pose("Aim",1),compact(),ease(t));
+    if(name=="Leap"){
+        float u=sinf(pi*t);
+        r.hip={133,86-12*u+12*wave,0};r.chest={207,85-9*u-10*wave,0};
+        r.head={242,63-6*u-12*wave,0};r.pitch=.04f-.41f*wave;
+        r.tailA={74,74+12*wave,0};r.tailB={56,112+16*wave,0};r.tailEnd={26,111+22*wave,0};
+        r.paws[0]={79-25*u,127+8*wave,-14};r.paws[1]={92-16*u,124+7*wave,16};
+        r.paws[2]={246+23*u,117-19*wave,-14};r.paws[3]={252+23*u,128-15*wave,14};
+        r=blend(compact(),r,ramp(0,.22f,t));
+        auto s=compact();s.pitch=.1f;s.head.y+=10;
+        return blend(r,s,ramp(.76f,1,t));
+    }
+    if(name=="Land"){
+        auto s=compact();s.head.y+=10;s.pitch=.1f;
+        return blend(s,r,ease(t));
+    }
+    if(name=="Carry"){
+        r.hip={147,75,0};r.chest={200,63,0};r.head={226,47,0};r.yaw=.47f;
+        r.tailA={109,68,0};r.tailB={128,134,0};r.tailEnd={82+10*wave,136,0};
+        for(int i=0;i<4;i++)r.paws[i]={float(i<2?124:211)+(i%2?8:-8)+8*wave,
+            float(i<2?151:138),(i%2?1.f:-1.f)*13};
+        return r;
+    }
+    throw runtime_error("Unknown action "+name);
+}
+} // namespace fur
