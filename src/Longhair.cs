@@ -17,7 +17,8 @@ namespace SillCat
             switch (pose)
             {
                 case Pose.Walk: case Pose.Watch: case Pose.Wash: case Pose.Groom: return 24;
-                case Pose.Nap: case Pose.Paw: case Pose.Love: case Pose.Leap: return 16;
+                case Pose.Blink: return 20;
+                case Pose.Flinch: case Pose.Nap: case Pose.Paw: case Pose.Love: case Pose.Leap: return 16;
                 case Pose.Aim: case Pose.Settle: case Pose.Rise: return 8;
                 case Pose.Gather: case Pose.Land: return 6;
                 case Pose.Carry: return 12;

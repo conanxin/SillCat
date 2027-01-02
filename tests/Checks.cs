@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 using System.Threading;
@@ -143,6 +144,160 @@ namespace SillCat
             Test(a.Perched && a.Y==p.Y && a.PoseNow==Pose.Watch,"cancel invalid goal, keep valid perch");
         }
 
+        static Cat Nest(Habits memory,params Point[] steps)
+        {
+            var c=new Cat(area,1,21);
+            c.Memory=memory;
+            c.Resize(area,1,150);
+            c.SetSteps(steps);
+            c.ReturnHome();
+            return c;
+        }
+
+        static bool Until(Cat c,Pose pose,int frames=1200)
+        {
+            for (int i=0;i<frames && c.PoseNow!=pose;i++) c.Tick(1.0/60);
+            return c.PoseNow==pose;
+        }
+
+        static void Homes()
+        {
+            Point low=new Point(440,574), middle=new Point(580,398), top=new Point(717,226);
+            var c=new Cat(area,1,9);
+            c.SetSteps(new Point[]{low,middle,top});
+            c.Carry(top.X,top.Y); c.Release();
+            c.Pin();
+            Test(c.Bed==null,"never pin during flight");
+            Until(c,Pose.Land);
+            c.RequestRest(true); Until(c,Pose.Nap); Run(c,470);
+            Test(c.Bed==null,"brief naps leave no location");
+            Run(c,3500);
+            Test(c.Bed!=null && c.Bed.Ledge && c.Bed.Score==1 && c.Bed.In(area)==top,
+                 "one vote per sustained nap, even during forced rest");
+            var learned=Habits.Decode(c.Memory.Encode());
+            c=Nest(learned,top,middle,low,new Point(180,561));
+            bool foundLow=false,foundMiddle=false;
+            for (int i=0;i<1200 && c.PoseNow!=Pose.Nap;i++)
+            {
+                c.Tick(1.0/60);
+                if (c.Perched && c.Y==low.Y) foundLow=true;
+                if (c.Perched && c.Y==middle.Y) foundMiddle=true;
+            }
+            Test(foundLow && foundMiddle && c.X==top.X && c.Y==top.Y && c.PoseNow==Pose.Nap &&
+                 !c.Quiet && !c.Returning,"reloaded memory guides three real jumps past a dead end");
+            c.Pin();
+            Test(c.Bed.Pinned,"manual choice takes precedence");
+            var moved=new Point(729,221);
+            c=Nest(learned,low,middle,moved);
+            Test(Until(c,Pose.Nap) && c.X==moved.X && c.Y==moved.Y,"resolve a nearby moved icon");
+            c=Nest(learned,top,middle,low);
+            Until(c,Pose.Aim);
+            var other=new Point(472,560);
+            c.SetSteps(new Point[]{other,middle,top});
+            Test(Until(c,Pose.Land) && c.X==other.X && Until(c,Pose.Nap) && c.Y==top.Y,
+                 "replan on losing the first step during aim");
+            c=Nest(learned,top,middle,low);
+            Until(c,Pose.Leap);
+            string before=string.Join("|",learned.Encode());
+            c.SetSteps(new Point[]{top});
+            Test(Until(c,Pose.Nap) && !c.Perched && c.X==top.X && c.Y==area.Bottom,
+                 "missing lower steps during flight lead to floor below home");
+            Run(c,500);
+            Test(string.Join("|",learned.Encode())==before,"temporary fallback cannot train away the real spot");
+            c=Nest(learned);
+            Test(Until(c,Pose.Nap) && !c.Perched && c.Bed.Pinned,"no invisible icon after climbing is disabled");
+            c.Memory.Unpin(0);
+            Test(c.Bed!=null && !c.Bed.Pinned && c.Bed.In(area)==top,"unpin restores learned favorite");
+            c=Nest(learned,low,middle,top);
+            c.Carry(250,area.Bottom);
+            Test(!c.Returning && c.PoseNow==Pose.Carry,"drag cancels trip");
+            c.Release(); Until(c,Pose.Land); c.Pin();
+            var wide=new Rectangle(-1920,-100,1920,1080);
+            c.Resize(wide,1.5,-550);
+            c.ReturnHome();
+            Test(Until(c,Pose.Nap) && Math.Abs(c.X+1545)<=1 && c.Y==wide.Bottom,
+                 "floor home follows work-area origin and resolution");
+            c.Display=1;
+            Test(c.Bed==null,"display slots have independent favorites");
+            c.Pin(); c.Display=0;
+            Test(c.Bed.In(area).X==250,"second pin leaves first display unchanged");
+            c.ChangeCoat(false); c.Memory.Unpin(0); c.Resize(area,1,250); c.SetSteps(new[]{top,middle,low});
+            c.ReturnHome();
+            Test(Until(c,Pose.Nap) && c.Perched && c.Y==top.Y,"classic cat can go home too");
+            c.Forget(); Run(c,500);
+            Test(c.Bed==null && c.Memory.Favorite(1)==null && c.Memory.Bias(10)==0,
+                 "forget clears all homes and does not relearn ongoing nap");
+
+            var m=new Habits();
+            for (int i=0;i<8;i++) m.Remember(0,area,160+i*120,720,false,false);
+            m.Remember(0,area,1001,720,false,false);
+            Test(m.Encode().Length==5 && m.Favorite(0).Score==2 && m.Favorite(0).In(area).X==1001,
+                 "merge nearby places and keep four learned spots per display");
+            for (int i=0;i<10;i++) m.Remember(0,area,1001,720,false,false);
+            m.Remember(0,area,155,720,false,false);
+            Test(m.Favorite(0).In(area).X==1001,"one visit cannot replace an established bed");
+            for (int i=0;i<6;i++) m.Remember(0,area,155,720,false,false);
+            Test(m.Favorite(0).In(area).X==155,"repeated visits can replace even a saturated favorite");
+        }
+
+        static void Personality()
+        {
+            var c=new Cat(area,1,50);
+            int day=c.SleepChance;
+            c.Hour=23;
+            int night=c.SleepChance;
+            Test(night>day,"time of day changes baseline sleep probability");
+            for (int i=0;i<12;i++) c.RequestExplore();
+            Test(c.SleepChance<night && c.Memory.Bias(20)==-6 && c.Memory.Bias(0)==0,
+                "explicit play reshapes one time slot and stops at the lower bound");
+            c.Hour=10;
+            Test(c.SleepChance==day,"evening choices leave daytime unchanged");
+            c.RequestRest(true);
+            int after=c.SleepChance;
+            c.Rest(false); Run(c,36000);
+            Test(after>day && c.SleepChance==after,"autonomous choices do not reinforce the sleep schedule");
+            c=new Cat(area,1,3);
+            var lazy=new Cat(area,1,3);
+            lazy.Personality=Temper.Sleepy;
+            Run(c,60); Run(lazy,60);
+            Test(c.X>lazy.X && lazy.SleepChance>c.SleepChance,"sleepy gait and resting preference");
+            Point hand=new Point(520,650);
+            c=new Cat(area,1,1); c.Notice(hand,510);
+            Test(c.PoseNow==Pose.Paw,"curious response to a playful approach");
+            c=new Cat(area,1,1); c.Personality=Temper.Shy; c.Notice(hand,510);
+            Test(c.PoseNow==Pose.Flinch,"shy cat recoils from the same movement");
+            c.Pet(); c.Pet(); c.Pet();
+            Test(c.Memory.Trust==1,"repeated clicks in one burst count once");
+            for (int i=0;i<2;i++) { Run(c,186); c.Pet(); }
+            c.Resize(area,1,470); c.Notice(hand,510);
+            Test(c.Memory.Trust==3 && c.PoseNow==Pose.Paw,"spaced pets build familiarity and reduce alarm");
+            c=new Cat(area,1,1); c.Notice(hand,90);
+            Test(Until(c,Pose.Blink,40),"slow movement invites a slow blink");
+            c.Rest(true); Until(c,Pose.Nap); Run(c,300); c.Notice(hand,1600);
+            Test(c.Quiet && c.PoseNow==Pose.Nap,"pointer cannot break forced rest");
+            c.Forget();
+            Test(c.Memory.Trust==0 && c.Memory.Bias(10)==0,"cleared affinity and routine");
+
+            var m=new Habits();
+            for (int i=0;i<20;i++) { m.Choose(0,true); m.Bond(); }
+            m.Remember(1,area,720,450,true,true);
+            string file=Path.Combine("build","test-"+Guid.NewGuid().ToString("N")+".txt");
+            try
+            {
+                m.Save(file);
+                var loaded=Habits.Load(file);
+                Test(!m.Dirty && !loaded.Dirty && loaded.Trust==12 && loaded.Bias(3)==6 &&
+                    loaded.Favorite(1).Pinned && loaded.Favorite(1).In(area)==new Point(720,450),
+                    "save and reload bounded habits without user preferences");
+                loaded.Clear(); loaded.Save(file);
+                Test(Habits.Load(file).Encode()[0]=="SC1 0 0 0 0 0 0 0" && Habits.Load(file).Favorite(1)==null,
+                    "cleared memory stays cleared after restart");
+            }
+            finally { File.Delete(file); }
+            Test(Habits.Decode(new[]{"SC1 1 0 0 0 0 0 1","0 20001 8 1 10"}).Trust==0 &&
+                Habits.Decode(new[]{"SC1 5 -1"}).Trust==0,"reject malformed memory safely");
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
@@ -175,7 +330,7 @@ namespace SillCat
                         n++;
                     }
                 }
-                Test(nonempty && n==302,"decode and draw every longhair frame");
+                Test(nonempty && n==338,"decode and draw every longhair frame");
                 Test(contact,"walk keeps paws on the baseline");
                 Test(boundary,"no fur below the contact plane");
                 g.Clear(Color.Transparent);
@@ -192,7 +347,7 @@ namespace SillCat
             using (var g=Graphics.FromImage(b))
             {
                 foreach (Pose pose in Enum.GetValues(typeof(Pose)))
-                if ((int)pose<10) for (int i=0;i<40;++i)
+                if ((int)pose<10 || pose==Pose.Blink || pose==Pose.Flinch) for (int i=0;i<40;++i)
                 {
                     g.Clear(Color.Transparent);
                     double phase=i/40.0;
@@ -208,8 +363,57 @@ namespace SillCat
                     }
                 }
             }
-            Test(opaque && clear,"render all 10 poses with per-pixel alpha");
+            Test(opaque && clear,"render all 12 classic poses with per-pixel alpha");
             Test(floor,"paw contact across 40 walk phases");
+        }
+
+        static ToolStripMenuItem Entry(ToolStripItemCollection items,string zh,string en)
+        {
+            foreach (ToolStripItem item in items)
+                if (item.Text==zh || item.Text==en) return (ToolStripMenuItem)item;
+            throw new Exception("Missing menu item "+en);
+        }
+
+        static void TrayHabits()
+        {
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            var rebuild=typeof(PetWindow).GetMethod("MakeMenu",flags);
+            var tray=typeof(PetWindow).GetField("menu",flags);
+            string root=Path.Combine("build","tray-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            string prefs=Path.Combine(root,"settings.txt"), habits=Path.Combine(root,"habits.txt");
+            try
+            {
+                File.WriteAllLines(prefs,new[]{"coat=classic","size=0","climb=0","top=1","through=1"});
+                using (var form=new PetWindow(root))
+                {
+                    rebuild.Invoke(form,null);
+                    var menu=((ContextMenuStrip)tray.GetValue(form)).Items;
+                    var choices=Entry(menu,"性格","Personality").DropDownItems;
+                    var home=Entry(menu,"小窝与作息","Home and habits").DropDownItems;
+                    Test(Entry(choices,"好奇","Curious").Checked && !Entry(home,"回窝打盹","Nap at home").Enabled,
+                         "old preferences start with a curious cat and no pinned home");
+                    Entry(choices,"慢热","Shy").PerformClick();
+                    Entry(home,"把这里设为小窝","Make this spot home").PerformClick();
+                }
+                string[] saved=File.ReadAllLines(prefs);
+                Test(Array.TrueForAll(new[]{"coat=classic","size=0","climb=0","top=1","through=1","temper=Shy"},
+                    s=>Array.IndexOf(saved,s)>=0),"changing personality preserves all 0.2 settings");
+                using (var form=new PetWindow(root))
+                {
+                    rebuild.Invoke(form,null);
+                    var menu=((ContextMenuStrip)tray.GetValue(form)).Items;
+                    var home=Entry(menu,"小窝与作息","Home and habits").DropDownItems;
+                    var choices=Entry(menu,"性格","Personality").DropDownItems;
+                    Test(Entry(choices,"慢热","Shy").Checked && Entry(home,"回窝打盹","Nap at home").Enabled,
+                         "tray restores personality and saved home after reopening");
+                    Entry(home,"清除所有小窝与习惯","Forget all homes and habits").PerformClick();
+                    Test(!form.Visible && Habits.Load(habits).Encode().Length==1 &&
+                        Array.IndexOf(File.ReadAllLines(prefs),"temper=Shy")>=0,
+                        "forget in tray keeps appearance and temperament");
+                }
+            }
+            finally { Directory.Delete(root,true); }
         }
 
         static void Shell()
@@ -226,7 +430,8 @@ namespace SillCat
             Test(worker.Join(12000),"desktop geometry worker completed");
             Console.WriteLine(found ? "Explorer desktop present" : "No visible desktop list, using floor only");
             Application.EnableVisualStyles();
-            using (var form=new PetWindow())
+            TrayHabits();
+            using (var form=new PetWindow(Path.Combine("build","test-"+Guid.NewGuid().ToString("N"))))
             using (var layer=new Layer(.72))
             {
                 var h=form.Handle;
@@ -251,6 +456,8 @@ namespace SillCat
                 Behavior();
                 Tricks();
                 NarrowLedges();
+                Homes();
+                Personality();
                 Artwork();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();

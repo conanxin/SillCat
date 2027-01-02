@@ -278,8 +278,12 @@ namespace SillCat
             double tilt = happy ? -12+7*S(age*6) : 3*S(t*1.4);
             if (wash) tilt = 8+lick*13;
             double headY = 52+breath + (wash ? 10+lick*7 : 0) - (happy ? 3 : 0);
-            Collar(144,headY+21,0);
-            Head(145+reach*7,headY,tilt,blink || happy || wash, .65*S(t*1.7),twitch);
+            double lean=pose==Pose.Blink?S(Pi*Math.Min(1,age/1.55)):0;
+            double recoil=pose==Pose.Flinch?S(Pi*Math.Min(1,age/.82)):0;
+            headY+=lean*4+recoil*5;
+            Collar(144-recoil*6,headY+21,0);
+            Head(145+reach*7+lean*3-recoil*13,headY,tilt+lean*9-recoil*15,
+                blink || happy || wash || lean>.75, .65*S(t*1.7),twitch);
             if (paw || wash)
             {
                 double fx = wash ? 153+2*lick : 168+46*reach;

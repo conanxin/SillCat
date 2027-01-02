@@ -71,7 +71,8 @@ const vector<Clip> clips={
     {"Nap",16,true},{"Paw",16,false},{"Love",16,false},{"Aim",8,false},
     {"Gather",6,false},{"Leap",16,false},{"Land",6,false},{"Carry",12,true},
     {"Stretch",32,false},{"Roll",40,false},{"Settle",8,false},{"Lie",10,false},
-    {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false}
+    {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false},
+    {"Blink",20,false},{"Flinch",16,false}
 };
 void bake(Clip c,string out){
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;

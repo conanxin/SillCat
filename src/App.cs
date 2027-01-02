@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyFileVersion("0.3.0.0")]
 
 namespace SillCat
 {
@@ -37,8 +37,10 @@ namespace SillCat
         readonly ContextMenuStrip menu = new ContextMenuStrip();
         readonly Stopwatch time = Stopwatch.StartNew();
         readonly bool zh = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh";
-        readonly string prefs = Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData), "SillCat", "settings.txt");
+        readonly string prefs, habits;
+        Temper personality;
+        double nextSave;
+        bool sampled;
         Screen screen;
         Cat cat;
         Icon badge;
@@ -50,8 +52,12 @@ namespace SillCat
         Point press, previous;
         string T(string chinese,string english) { return zh ? chinese : english; }
 
-        internal PetWindow()
+        internal PetWindow(string directory=null)
         {
+            if (directory==null) directory=Path.Combine(Environment.GetFolderPath(
+                Environment.SpecialFolder.LocalApplicationData),"SillCat");
+            prefs=Path.Combine(directory,"settings.txt");
+            habits=Path.Combine(directory,"habits.txt");
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -62,6 +68,10 @@ namespace SillCat
             screen = Screen.PrimaryScreen;
             cat = new Cat(screen.WorkingArea,Windows.Scale(screen,size),Environment.TickCount);
             cat.LongCoat=!classic;
+            cat.Personality=personality;
+            cat.Memory=Habits.Load(habits);
+            cat.Display=DisplayIndex(screen);
+            cat.Hour=DateTime.Now.Hour;
             layer = new Layer(cat.Scale);
             using (var b = Art.Badge(40))
             {
@@ -117,6 +127,8 @@ namespace SillCat
                 foreach (string line in File.ReadAllLines(prefs))
                 {
                     if (line=="coat=classic") classic=true;
+                    if (line=="temper=Shy") personality=Temper.Shy;
+                    if (line=="temper=Sleepy") personality=Temper.Sleepy;
                     if (line=="size=0") size=0;
                     if (line=="size=2") size=2;
                     if (line=="climb=0") climbing=false;
@@ -134,7 +146,7 @@ namespace SillCat
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
                 File.WriteAllLines(prefs,new string[]{ "coat="+(classic?"classic":"ginger"), "size="+size, "climb="+(climbing?1:0),
-                    "top="+(top?1:0), "through="+(through?1:0) });
+                    "top="+(top?1:0), "through="+(through?1:0), "temper="+personality });
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -164,6 +176,45 @@ namespace SillCat
             cat.Perform(action);
         }
 
+        void MakeHabitsMenu(ToolStripItemCollection items)
+        {
+            var choices=Add(items,T("性格","Personality"),null,false).DropDownItems;
+            string[] names={ T("好奇","Curious"),T("慢热","Shy"),T("慵懒","Sleepy") };
+            for (int i=0;i<names.Length;i++)
+            {
+                Temper chosen=(Temper)i;
+                Add(choices,names[i],delegate { personality=cat.Personality=chosen; Save(); },chosen==personality);
+            }
+
+            var sub=Add(items,T("小窝与作息","Home and habits"),null,false).DropDownItems;
+            var bed=cat.Bed;
+            string home=bed==null ? T("还在挑地方","Still choosing a spot") :
+                (bed.Pinned?T("你选的","Pinned"):T("常睡的","Favorite"))+
+                (bed.Ledge?T("图标"," ledge"):T("窗台"," floor spot"));
+            Add(sub,home,null,false).Enabled=false;
+            int start=cat.Hour/4*4, bias=cat.Memory.Bias(cat.Hour);
+            string rhythm=bias>0?T("爱打盹","Restful"):bias<0?T("爱走动","Active"):T("随性","No preference");
+            string bond=cat.Memory.Trust>=7?T("亲昵","Close"):cat.Memory.Trust>=3?T("熟悉","Familiar"):T("初识","New");
+            Add(sub,start.ToString("00")+"–"+(start+4).ToString("00")+"   "+rhythm+"  ·  "+bond,null,false).Enabled=false;
+            sub.Add(new ToolStripSeparator());
+            Add(sub,T("回窝打盹","Nap at home"),delegate
+            {
+                if (hidden) Toggle();
+                cat.ReturnHome();
+            },cat.Returning).Enabled=bed!=null && cat.CanChooseSpot;
+            Add(sub,T("把这里设为小窝","Make this spot home"),delegate { cat.Pin(); },false).Enabled=cat.CanChooseSpot;
+            Add(sub,T("让它自己选","Let the cat choose"),delegate
+            {
+                cat.Memory.Unpin(cat.Display);
+            },bed==null || !bed.Pinned).Enabled=bed!=null && bed.Pinned;
+            sub.Add(new ToolStripSeparator());
+            Add(sub,T("清除所有小窝与习惯","Forget all homes and habits"),delegate
+            {
+                cat.Forget();
+                cat.Memory.Save(habits);
+            },false);
+        }
+
         void MakeMenu()
         {
             while (menu.Items.Count>0) menu.Items[0].Dispose();
@@ -171,9 +222,9 @@ namespace SillCat
             Add(items,T("过来走走","Go exploring"), delegate
             {
                 if (hidden) Toggle();
-                cat.Explore();
+                cat.RequestExplore();
             },false);
-            Add(items,T("打个盹","Stay asleep"),delegate { cat.Rest(!cat.Quiet); },cat.Quiet);
+            Add(items,T("打个盹","Stay asleep"),delegate { cat.RequestRest(!cat.Quiet); },cat.Quiet);
             if (!classic)
             {
                 var actions=Add(items,T("小动作","Actions"),null,false);
@@ -182,6 +233,7 @@ namespace SillCat
                 Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
                 Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
             }
+            MakeHabitsMenu(items);
             var coats=Add(items,T("外观","Appearance"),null,false).DropDownItems;
             Add(coats,T("长毛橘猫","Ginger longhair"),delegate { SelectCoat(false); },!classic);
             Add(coats,T("插画猫","Classic illustration"),delegate { SelectCoat(true); },classic);
@@ -244,9 +296,16 @@ namespace SillCat
             }
         }
 
+        static int DisplayIndex(Screen device)
+        {
+            return Math.Max(0,Array.FindIndex(Screen.AllScreens,s=>s.DeviceName==device.DeviceName));
+        }
+
         void MoveTo(Screen device,double x)
         {
             screen=device;
+            cat.Display=DisplayIndex(screen);
+            sampled=false;
             cat.Resize(screen.WorkingArea,Windows.Scale(screen,size),x);
             layer.Dispose();
             layer=new Layer(cat.Scale);
@@ -278,7 +337,8 @@ namespace SillCat
         void CheckDisplay()
         {
             Screen current=Array.Find(Screen.AllScreens,s=>s.DeviceName==screen.DeviceName) ?? Screen.PrimaryScreen;
-            if (screen.DeviceName!=current.DeviceName || cat.Area!=current.WorkingArea ||
+            cat.Hour=DateTime.Now.Hour;
+            if (screen.DeviceName!=current.DeviceName || cat.Display!=DisplayIndex(current) || cat.Area!=current.WorkingArea ||
                 Math.Abs(cat.Scale-Windows.Scale(current,size))>.001)
                 MoveTo(current,cat.X);
             bool fullscreen=Windows.Covered(Handle,current.Bounds);
@@ -296,13 +356,18 @@ namespace SillCat
         {
             double now=time.Elapsed.TotalSeconds, dt=Cat.Limit(now-last,0,.09);
             last=now;
-            if (hidden) { timer.Interval=300; return; }
+            if (cat.Memory.Dirty && now>=nextSave)
+            {
+                cat.Memory.Save(habits);
+                nextSave=now+5;
+            }
+            if (hidden) { sampled=false; timer.Interval=300; return; }
             if (!held && !menu.Visible && now>=nextCheck)
             {
                 nextCheck=now+.48;
                 CheckDisplay();
             }
-            if (covered || menu.Visible) { timer.Interval=180; return; }
+            if (covered || menu.Visible) { sampled=false; timer.Interval=180; return; }
             if (climbing && !held && now>=nextRead)
             {
                 nextRead=now+7;
@@ -311,6 +376,7 @@ namespace SillCat
             Point cursor=Cursor.Position;
             if (held)
             {
+                sampled=false;
                 timer.Interval=24;
                 if ((Control.MouseButtons & MouseButtons.Left)==0) FinishDrag(cursor);
                 else
@@ -321,10 +387,14 @@ namespace SillCat
             }
             else
             {
-                if (cursor!=previous && !through && Math.Abs(cursor.X-cat.X)<120*cat.Scale &&
+                if (sampled && dt>0 && cursor!=previous && !through && Math.Abs(cursor.X-cat.X)<120*cat.Scale &&
                     Math.Abs(cursor.Y-cat.Y)<120*cat.Scale && Desktop.CanPlay(cursor,Handle))
-                    cat.Notice(cursor);
+                {
+                    double dx=cursor.X-previous.X, dy=cursor.Y-previous.Y;
+                    cat.Notice(cursor,Math.Sqrt(dx*dx+dy*dy)/(cat.Scale*dt));
+                }
                 previous=cursor;
+                sampled=true;
                 // Refresh once when the cat looks up. Reuse an in-flight geometry read.
                 // The animation thread never waits on Explorer.
                 if (cat.Looking && !checkingJump && climbing)
@@ -392,6 +462,7 @@ namespace SillCat
             if (disposing)
             {
                 timer.Dispose();
+                if (cat!=null) cat.Memory.Save(habits);
                 tray.Visible=false;
                 tray.Dispose();
                 menu.Dispose();

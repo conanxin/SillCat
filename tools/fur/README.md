@@ -1,6 +1,6 @@
 # Ginger · 长毛橘猫动画
 
-Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 19 张透明 PNG，合计 302 帧。
+Windows 用户直接运行发行包即可。想调整猫的花纹、毛长或姿态，可以在 Linux 或 WSL 中重新绘制资源。项目提供 C++17 源码和生成后的 21 张透明 PNG，合计 338 帧。
 
 ## 生成
 
@@ -31,7 +31,8 @@ sh tools/fur/bake.sh
 | 动作 | 组数 | 每组帧数 |
 | --- | ---: | ---: |
 | Walk、Watch、Wash、Groom | 4 | 24 |
-| Nap、Paw、Love、Leap | 4 | 16 |
+| Nap、Paw、Love、Leap、Flinch | 5 | 16 |
+| Blink | 1 | 20 |
 | Aim、PerchedAim、Settle | 3 | 8 |
 | Gather、Land、PerchedGather、PerchedLand | 4 | 6 |
 | Carry | 1 | 12 |

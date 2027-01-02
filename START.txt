@@ -1,28 +1,31 @@
-SillCat 0.2.0  |  窗台猫
+SillCat 0.3.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
-解压到任意文件夹，双击 SillCat.exe。没有安装向导，也不会自动开机启动。
-如果工作窗口挡住它，按 Win+D 看桌面。重复启动只会保留一只猫。
+如果在使用旧版，先从通知区域退出。解压后双击 SillCat.exe。
+按 Win+D 看桌面。右键猫或通知区域的小猫图标，打开菜单。
 
-旧版用户请先从通知区域退出旧版，再打开新程序。
+试试给它留个小窝
+  1. 在任务栏上方摆一个文件夹，再往斜上方摆一个。等几秒。
+  2. 拖动猫到上面那个文件夹的上沿，松手。落稳后，右键选
+     “小窝与作息 → 把这里设为小窝”。也可以让它在这里睡够 8 秒。
+  3. 把猫拖回地面，等它站稳，再选“小窝与作息 → 回窝打盹”。
+     台阶不够时，它会在小窝下方睡。可以把台阶挪近一些再试。
 
-新版默认显示长毛橘猫。右键猫或通知区域图标，打开“小动作”，
-可以试试伸懒腰、翻身和舔毛。如果它站在图标上，会先跳下来再伸展或翻身。
-“外观”菜单可以切换回原来的插画猫。
+“性格”里有好奇、慢热和慵懒。慢慢移近指针，看它眨眼。
+单击猫能摸摸它。相隔至少 3 秒的抚摸能增加熟悉程度。
+“打个盹”会让它一直睡，取消勾选或选“过来走走”可以叫醒它。
+“小动作”可以让长毛猫伸懒腰、翻身、舔毛。“外观”可切换插画猫。
+开启鼠标穿透后，从通知区域的小猫图标操作，图标可能在向上箭头内。
 
-试一试
-  1. 在任务栏上方约一格的位置摆一个文件夹，再往斜上方一格摆第二个。
-  2. 等几秒，右键通知区域的小猫，选“过来走走”。它会自己挑落脚点。
-  3. 也可以直接把猫拖到文件夹上沿，松开鼠标。
-
-靠近猫头会引起注意，单击摸摸它。右键猫或通知区域图标可调整设置。
-若开启“鼠标穿透”，请从通知区域（可能在向上箭头内）关闭。
-移除时，从通知区域退出并删除程序。可选清理 %LOCALAPPDATA%\SillCat。
+设置和习惯在 %LOCALAPPDATA%\SillCat，习惯可以在“小窝与作息”里清除。
+移除时退出并删除程序，可一并删除设置目录。没有开机启动项。
 
 Windows 10/11 · .NET Framework 4.8 or newer
 Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the desktop.
-Place one folder just above the taskbar and another a row higher.
-Right-click the tray cat and choose Go exploring, or drag the cat onto a folder.
-Click to pet. Right-click the cat or tray icon for settings and Quit.
-Choose Actions to stretch, roll or groom. Choose Appearance to switch coats.
-In click-through mode, use the tray icon to turn it off.
+Place two folders like steps just above the taskbar and drag the cat onto one.
+Right-click the cat or its tray icon. Choose Home and habits > Make this spot home.
+Drag the cat away, let it land and choose Nap at home. For an automatic favorite,
+let the cat sleep there for eight seconds. Stay asleep holds a nap until you wake it.
+Pick Curious, Shy or Sleepy under Personality. Approach slowly for a blink.
+Click to pet. In click-through mode, use the tray icon to open the menu.
+Settings and habits are local. Forget all homes and habits keeps appearance and personality.

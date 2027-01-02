@@ -82,6 +82,25 @@ Rig pose(const string &name,float t){
     if(name=="Nap")return asleep(t);
     if(name=="Settle")return blend(r,sitting(),ease(t));
     if(name=="Lie")return blend(sitting(),asleep(),ease(t));
+    if(name=="Blink"){
+        r=sitting();
+        float lean=ramp(0,.41f,t)*ramp(1,.59f,t);
+        r.blink=ramp(.16f,.39f,t)*ramp(.83f,.59f,t);
+        r.head=r.head+V{6,6,4}*lean;
+        r.chest.x+=3*lean;r.pitch+=.17f*lean;r.yaw-=.5f*lean;
+        r.roll=.19f*lean;r.tailEnd.y-=14*sinf(pi*t);
+        r.flick=3.8f*bump((t-.79f)*12);
+        return r;
+    }
+    if(name=="Flinch"){
+        r=sitting();
+        float recoil=ramp(0,.19f,t)*ramp(1,.29f,t);
+        r.head=r.head+V{-21,9,-3}*recoil;r.chest.x-=10*recoil;
+        r.yaw+=.44f*recoil;r.pitch-=.25f*recoil;r.roll=-.18f*recoil;
+        r.blink=bump((t-.135f)*9);r.flick=10*recoil;
+        r.tailB.y-=17*recoil;r.tailEnd.y-=31*recoil;r.tailEnd.x+=12*recoil;
+        return r;
+    }
     if(name=="Wash"||name=="Groom"){
         bool licking=name=="Groom";
         r=sitting();
