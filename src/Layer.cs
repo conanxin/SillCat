@@ -62,7 +62,7 @@ namespace SillCat
             double angle=cat.Turn*Math.PI*.5;
             double cos=Math.Cos(angle), sin=Math.Sin(angle);
             int w=cat.Toy?Longhair.ToyWidth:Longhair.Width, h=Longhair.Height, px=Longhair.Pivot, py=Longhair.Floor;
-            double pivot=cat.Face>0 ? px*cos+py*sin : (w-px)*cos+(h-py)*sin;
+            double pivot=cat.DrawingFace>0 ? px*cos+py*sin : (w-px)*cos+(h-py)*sin;
             int x=(int)Math.Round(pivot*scale)+1, y=(int)Math.Round(((w-px)*sin+py*cos)*scale)+1;
             var used=new Size((int)Math.Ceiling((w*cos+h*sin)*scale)+2,
                               (int)Math.Ceiling((h*cos+w*sin)*scale)+2);

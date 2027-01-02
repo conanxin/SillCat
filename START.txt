@@ -1,8 +1,14 @@
-SillCat 0.4.0  |  窗台猫
+SillCat 0.5.0  |  窗台猫
 https://github.com/conanxin/SillCat
 
 先从通知区域退出旧版，再解压并双击 SillCat.exe。旧设置和小窝会保留。
 按 Win+D 看桌面。右键猫或通知区域的小猫图标可以打开菜单。
+
+试试新动作
+  在“外观”中选长毛橘猫、英短蓝猫或海豹双色布偶，试试“小动作”里的
+  “转个身”“听一听”和“侧卧小睡”。插画猫保留原来的简化动作。
+  侧卧时也能在三种写实外观间切换。选“过来走走”可以叫醒它。
+  站在图标或窗口上时，猫会先跳回地面再转身或侧卧。
 
 让猫爬一次窗沿
   1. 打开一个普通窗口，取消最大化。把它放在屏幕中下方，
@@ -30,7 +36,10 @@ https://github.com/conanxin/SillCat
 
 Windows 10/11 · .NET Framework 4.8 or newer
 Quit the old version first. Extract and run SillCat.exe. Press Win+D to see the desktop.
-Right-click the cat or tray icon. In Play and windows, enable Walk on windows.
+Right-click the cat or tray icon. Under Appearance, try Ginger longhair, British Blue
+or Seal bicolor Ragdoll. Choose Actions > Listen, Turn around or Nap on one side.
+You can switch between these three coats without waking the cat.
+In Play and windows, enable Walk on windows.
 Place a wide, restored window near the taskbar with space on top and on one side.
 Choose Climb a window now or drag the cat to the top edge.
 Move the pointer across the desktop near the cat, or choose Release a firefly.

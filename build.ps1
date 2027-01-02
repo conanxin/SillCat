@@ -15,9 +15,13 @@ try {
     Invoke-Compiler '/out:build\Badge.exe' 'src\Cat.cs' 'src\Habits.cs' 'src\Routine.cs' 'src\WindowWalk.cs' 'src\Play.cs' 'src\Art.cs' 'scripts\Badge.cs'
     & .\build\Badge.exe
     if ($LASTEXITCODE -ne 0) { throw 'Icon generation failed.' }
-    $clips = @(Get-ChildItem -LiteralPath 'assets\ginger' -Filter '*.png' -File |
-        ForEach-Object { '/resource:assets\ginger\' + $_.Name + ',SillCat.ginger.' + $_.Name })
-    if ($clips.Count -ne 25) { throw 'Expected 25 ginger animation sheets.' }
+    $clips = @(foreach ($look in 'ginger','blue','ragdoll') {
+        $sheets = @(Get-ChildItem -LiteralPath "assets\$look" -Filter '*.png' -File)
+        if ($sheets.Count -ne 30) { throw "Expected 30 animation sheets for $look." }
+        foreach ($sheet in $sheets) {
+            "/resource:assets\$look\$($sheet.Name),SillCat.$look.$($sheet.Name)"
+        }
+    })
     Invoke-Compiler @clips /target:winexe '/win32icon:build\SillCat.ico' '/win32manifest:src\SillCat.manifest' '/out:build\SillCat.exe' 'src\*.cs'
     Write-Host "Built $PSScriptRoot\build\SillCat.exe"
     if ($Test -or $Smoke) {

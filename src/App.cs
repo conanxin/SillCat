@@ -9,8 +9,8 @@ using System.Threading;
 
 [assembly: AssemblyTitle("SillCat")]
 [assembly: AssemblyDescription("A little cat on the Windows desktop")]
-[assembly: AssemblyVersion("0.4.0.0")]
-[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
 
 namespace SillCat
 {
@@ -47,7 +47,8 @@ namespace SillCat
         Icon badge;
         Layer layer;
         bool checkingJump;
-        bool hidden, through, top, climbing = true, held, dragged, covered, classic;
+        bool hidden, through, top, climbing = true, held, dragged, covered;
+        Look coat;
         int size = 1, generation, reading;
         double last, nextCheck, nextRead, downX, downY;
         Point press, previous;
@@ -68,7 +69,7 @@ namespace SillCat
             ReadPreferences();
             screen = Screen.PrimaryScreen;
             cat = new Cat(screen.WorkingArea,Windows.Scale(screen,size),Environment.TickCount);
-            cat.LongCoat=!classic;
+            cat.ChangeCoat(coat);
             cat.Playful=playful;
             cat.Personality=personality;
             cat.Memory=Habits.Load(habits);
@@ -130,7 +131,10 @@ namespace SillCat
                 {
                     if (line=="windows=1") walkWindows=true;
                     if (line=="play=0") playful=false;
-                    if (line=="coat=classic") classic=true;
+                    if (line=="coat=classic") coat=Look.Classic;
+                    if (line=="coat=blue") coat=Look.Blue;
+                    if (line=="coat=ragdoll") coat=Look.Ragdoll;
+                    if (line=="coat=ginger") coat=Look.Ginger;
                     if (line=="temper=Shy") personality=Temper.Shy;
                     if (line=="temper=Sleepy") personality=Temper.Sleepy;
                     if (line=="size=0") size=0;
@@ -149,7 +153,7 @@ namespace SillCat
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(prefs));
-                File.WriteAllLines(prefs,new string[]{ "coat="+(classic?"classic":"ginger"), "size="+size, "climb="+(climbing?1:0),
+                File.WriteAllLines(prefs,new string[]{ "coat="+coat.ToString().ToLowerInvariant(), "size="+size, "climb="+(climbing?1:0),
                     "top="+(top?1:0), "through="+(through?1:0), "temper="+personality,
                     "windows="+(walkWindows?1:0), "play="+(playful?1:0) });
             }
@@ -166,11 +170,11 @@ namespace SillCat
             return item;
         }
 
-        void SelectCoat(bool useClassic)
+        void SelectCoat(Look look)
         {
-            if (classic==useClassic) return;
-            classic=useClassic;
-            cat.ChangeCoat(!classic);
+            if (coat==look) return;
+            coat=look;
+            cat.ChangeCoat(coat);
             nextRead=0;
             Save();
         }
@@ -267,10 +271,14 @@ namespace SillCat
                 cat.RequestExplore();
             },false);
             Add(items,T("打个盹","Stay asleep"),delegate { cat.RequestRest(!cat.Quiet); },cat.Quiet);
-            if (!classic)
+            if (cat.UsesSheets)
             {
                 var actions=Add(items,T("小动作","Actions"),null,false);
                 actions.Enabled=cat.CanInterrupt;
+                Add(actions.DropDownItems,T("转个身","Turn around"),delegate { Play(Pose.Pivot); },false);
+                Add(actions.DropDownItems,T("听一听","Listen"),delegate { Play(Pose.Listen); },false);
+                Add(actions.DropDownItems,T("侧卧小睡","Nap on one side"),delegate { Play(Pose.Sprawl); },false);
+                actions.DropDownItems.Add(new ToolStripSeparator());
                 Add(actions.DropDownItems,T("伸个懒腰","Stretch"),delegate { Play(Pose.Stretch); },false);
                 Add(actions.DropDownItems,T("翻个身","Roll over"),delegate { Play(Pose.Roll); },false);
                 Add(actions.DropDownItems,T("舔舔毛","Groom"),delegate { Play(Pose.Groom); },false);
@@ -278,8 +286,10 @@ namespace SillCat
             MakePlayMenu(items);
             MakeHabitsMenu(items);
             var coats=Add(items,T("外观","Appearance"),null,false).DropDownItems;
-            Add(coats,T("长毛橘猫","Ginger longhair"),delegate { SelectCoat(false); },!classic);
-            Add(coats,T("插画猫","Classic illustration"),delegate { SelectCoat(true); },classic);
+            Add(coats,T("长毛橘猫","Ginger longhair"),delegate { SelectCoat(Look.Ginger); },coat==Look.Ginger);
+            Add(coats,T("英短蓝猫","British Blue"),delegate { SelectCoat(Look.Blue); },coat==Look.Blue);
+            Add(coats,T("海豹双色布偶","Seal bicolor Ragdoll"),delegate { SelectCoat(Look.Ragdoll); },coat==Look.Ragdoll);
+            Add(coats,T("插画猫","Classic illustration"),delegate { SelectCoat(Look.Classic); },coat==Look.Classic);
             items.Add(new ToolStripSeparator());
             Add(items,T("把图标当台阶","Climb desktop icons"),delegate
             {
@@ -463,7 +473,7 @@ namespace SillCat
                 }
                 if (!cat.Looking) checkingJump=false;
                 cat.Tick(dt);
-                timer.Interval=cat.PoseNow==Pose.Nap ? 100 : cat.PoseNow==Pose.Watch ? 62 : 31;
+                timer.Interval=cat.Sleeping ? 100 : cat.PoseNow==Pose.Watch ? 62 : 31;
             }
             layer.Present(Handle,cat);
         }

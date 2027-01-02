@@ -8,7 +8,7 @@ using System.Reflection;
 namespace SillCat
 {
     // The offline renderer produces transparent 304x168 frames, anchored at the paws.
-    // Only the two most recently used clips are kept decoded, even on high-DPI screens.
+    // Keep two body clips and a separate, independently timed seated tail.
     internal sealed class Longhair : IDisposable
     {
         internal const int Width=304, Height=168, Pivot=170, Floor=160;
@@ -19,8 +19,10 @@ namespace SillCat
             {
                 case Pose.Walk: return 32;
                 case Pose.Bow: return 28;
+                case Pose.Pivot: case Pose.Sprawl: case Pose.Swish: case Pose.Listen:
                 case Pose.Climb: case Pose.Watch: case Pose.Wash: case Pose.Groom: return 24;
                 case Pose.Trot: case Pose.Wiggle: case Pose.Blink: return 20;
+                case Pose.Uncurl: case Pose.CurlBack:
                 case Pose.Flinch: case Pose.Nap: case Pose.Paw: case Pose.Love: case Pose.Leap: return 16;
                 case Pose.Aim: case Pose.Settle: case Pose.Rise: return 8;
                 case Pose.Gather: case Pose.Land: return 6;
@@ -38,10 +40,11 @@ namespace SillCat
             {
                 case Pose.Trot: case Pose.Climb: case Pose.Walk: return (int)(c.Stride*n)%n;
                 case Pose.Watch: return (int)(c.Age*8)%n;
+                case Pose.Sprawl: return (int)(c.Age*6)%n;
                 case Pose.Nap: return (int)(c.Age*5)%n;
                 case Pose.Carry: return (int)(c.Age*11)%n;
                 case Pose.Leap: return (int)Math.Round(c.Flight*(n-1));
-                case Pose.Wake: case Pose.Rise: return n-1-(int)(c.Progress*(n-1)+.5);
+                case Pose.CurlBack: case Pose.Wake: case Pose.Rise: return n-1-(int)(c.Progress*(n-1)+.5);
                 default: return (int)(c.Progress*(n-1)+.5);
             }
         }
@@ -53,7 +56,7 @@ namespace SillCat
             internal Sheet(string clip, int n)
             {
                 Clip=clip;
-                string name="SillCat.ginger."+clip+".png";
+                string name="SillCat."+clip+".png";
                 using (Stream s=Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
                 {
                     if (s==null) throw new FileNotFoundException(name);
@@ -62,19 +65,31 @@ namespace SillCat
                         if (source.Width!=Width*Math.Min(n,8) || source.Height!=Height*((n+7)/8))
                             throw new InvalidDataException(name);
                         // Decode eagerly, detach from the manifest stream and premultiply once.
-                        Image=source.Clone(new Rectangle(0,0,source.Width,source.Height),PixelFormat.Format32bppPArgb);
+                        Image=new Bitmap(source.Width,source.Height,PixelFormat.Format32bppPArgb);
+                        using (Graphics pixels=Graphics.FromImage(Image))
+                        {
+                            pixels.CompositingMode=CompositingMode.SourceCopy;
+                            pixels.DrawImageUnscaled(source,0,0);
+                        }
                     }
                 }
             }
             public void Dispose() { Image.Dispose(); }
         }
 
-        Sheet current, previous;
-        Bitmap Load(Pose pose,bool perched)
+        Sheet current, previous, tail;
+        Bitmap Load(Pose pose,bool perched,Look look)
         {
-            string clip=(pose==Pose.Rise?Pose.Settle:pose==Pose.Wake?Pose.Lie:pose).ToString();
+            string clip=(pose==Pose.Rise?Pose.Settle:pose==Pose.Wake?Pose.Lie:pose==Pose.CurlBack?Pose.Uncurl:pose).ToString();
             if (perched && (pose==Pose.Aim || pose==Pose.Gather || pose==Pose.Land))
                 clip="Perched"+clip;
+            clip=look.ToString().ToLowerInvariant()+"."+clip;
+            if (pose==Pose.Swish)
+            {
+                if (tail!=null && tail.Clip!=clip) { tail.Dispose(); tail=null; }
+                if (tail==null) tail=new Sheet(clip,Count(pose));
+                return tail.Image;
+            }
             if (current!=null && current.Clip==clip) return current.Image;
             if (previous!=null && previous.Clip!=clip) { previous.Dispose(); previous=null; }
             var next=previous ?? new Sheet(clip,Count(pose));
@@ -110,7 +125,7 @@ namespace SillCat
 
         internal void Draw(Graphics g,double x,double y,Cat c)
         {
-            int face=c.Face;
+            int face=c.DrawingFace;
             var state=g.Save();
             try
             {
@@ -121,16 +136,17 @@ namespace SillCat
                     g.RotateTransform((float)(-90*c.Turn));
                     face=1; x=y=0;
                 }
-                if (c.LongCoat) DrawFrame(g,x,y,c.Scale,face,c.PoseNow,Frame(c),c.Perched);
+                if (c.UsesSheets) DrawFrame(g,x,y,c.Scale,face,c.PoseNow,Frame(c),c.Perched,c.Appearance,c.TailFrame);
                 else Art.Draw(g,x,y,c.Scale,face,c.PoseNow,c.Clock,c.Age,c.Stride,c.Flight);
                 if (c.Toy) Firefly(g,x,y,c);
             }
             finally { g.Restore(state); }
         }
 
-        internal void DrawFrame(Graphics g,double x,double y,double scale,int face,Pose pose,int frame,bool perched=false)
+        internal void DrawFrame(Graphics g,double x,double y,double scale,int face,Pose pose,int frame,bool perched=false,
+                                Look look=Look.Ginger,int swish=0)
         {
-            var sheet=Load(pose,perched);
+            var sheet=Load(pose,perched,look);
             var state=g.Save();
             try
             {
@@ -138,13 +154,18 @@ namespace SillCat
                 g.ScaleTransform((float)scale*face,(float)scale);
                 g.PixelOffsetMode=PixelOffsetMode.Half;
                 g.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                g.DrawImage(sheet,new Rectangle(-Pivot,-Floor,Width,Height),
+                var bounds=new Rectangle(-Pivot,-Floor,Width,Height);
+                if (pose==Pose.Watch || pose==Pose.Listen)
+                    g.DrawImage(Load(Pose.Swish,false,look),bounds,
+                        (swish%8)*Width,(swish/8)*Height,Width,Height,GraphicsUnit.Pixel);
+                g.DrawImage(sheet,bounds,
                     (frame%8)*Width,(frame/8)*Height,Width,Height,GraphicsUnit.Pixel);
             }
             finally { g.Restore(state); }
         }
         public void Dispose()
         {
+            if (tail!=null) { tail.Dispose(); tail=null; }
             if (current!=null) { current.Dispose(); current=null; }
             if (previous!=null) { previous.Dispose(); previous=null; }
         }

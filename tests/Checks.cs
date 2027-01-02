@@ -57,10 +57,10 @@ namespace SillCat
             Test(c.PoseNow==Pose.Nap,"return to nap");
             c.Rest(false);
             Test(c.PoseNow==Pose.Stretch,"stretch on waking");
-            c.ChangeCoat(false);
+            c.ChangeCoat(Look.Classic);
             c.Notice(new Point((int)c.X+60,660));
             Test(c.PoseNow==Pose.Paw,"nearby pointer");
-            c.ChangeCoat(true);
+            c.ChangeCoat(Look.Ginger);
             var neg=new Rectangle(-1600,-120,1600,1010);
             c.Resize(neg,1.5,-450);
             Test(c.Y==890 && c.Steps.Length==0 && c.X<0,"secondary monitor, negative origin, 150 percent");
@@ -100,13 +100,13 @@ namespace SillCat
             }
             c.Carry(310,364);
             c.Release();
-            c.ChangeCoat(false);
-            Test(c.PoseNow==Pose.Leap && !c.LongCoat,"appearance switch preserves flight");
+            c.ChangeCoat(Look.Classic);
+            Test(c.PoseNow==Pose.Leap && !c.UsesSheets,"appearance switch preserves flight");
             Run(c,48);
             Test(c.Y==area.Bottom,"land after switching appearance");
             c.Perform(Pose.Roll);
             Test(c.PoseNow!=Pose.Roll,"classic behavior does not enter longhair gestures");
-            c.ChangeCoat(true);
+            c.ChangeCoat(Look.Ginger);
             c.SetSteps(new Point[]{step});
             c.Carry(445,556); c.Release(); Run(c,33);
             c.Perform(Pose.Groom); Run(c,35);
@@ -221,7 +221,7 @@ namespace SillCat
             Test(c.Bed==null,"display slots have independent favorites");
             c.Pin(); c.Display=0;
             Test(c.Bed.In(area).X==250,"second pin leaves first display unchanged");
-            c.ChangeCoat(false); c.Memory.Unpin(0); c.Resize(area,1,250); c.SetSteps(new[]{top,middle,low});
+            c.ChangeCoat(Look.Classic); c.Memory.Unpin(0); c.Resize(area,1,250); c.SetSteps(new[]{top,middle,low});
             c.ReturnHome();
             Test(Until(c,Pose.Nap) && c.Perched && c.Y==top.Y,"classic cat can go home too");
             c.Forget(); Run(c,500);
@@ -361,7 +361,7 @@ namespace SillCat
             c=AtWindow(180,false); c.Pin(); c.VisitWindow();
             Until(c,Pose.Land); c.ReturnHome();
             Test(Until(c,Pose.Nap) && c.X==180 && c.Y==area.Bottom && !c.OnWindow,"leave a window to return to a saved floor bed");
-            c=AtWindow(200,false); c.ChangeCoat(false); c.VisitWindow();
+            c=AtWindow(200,false); c.ChangeCoat(Look.Classic); c.VisitWindow();
             Test(Until(c,Pose.Climb) && Until(c,Pose.Land) && c.OnWindow,"classic illustration climbs too");
             c=AtWindow(230,false); Run(c,45);
             Test(!c.Visiting && Until(c,Pose.Climb,350),"automatic exploration waits for a stable frame");
@@ -430,28 +430,99 @@ namespace SillCat
             Test(bow && toy && inside,"standing stretches and spontaneous play occur without input");
         }
 
+        static void NewMoves()
+        {
+            var c=new Cat(area,1,14);
+            c.Playful=false;
+            double x=c.X;
+            c.Perform(Pose.Pivot);
+            Run(c,24);
+            Test(c.PoseNow==Pose.Pivot && c.DrawingFace==1 && c.X==x,"turn begins on the same spot");
+            Run(c,4);
+            double age=c.Age;
+            c.ChangeCoat(Look.Blue);
+            Test(c.PoseNow==Pose.Pivot && c.DrawingFace==-1 && c.Age==age && c.X==x,
+                "changing coat preserves the turn at its midpoint");
+            Run(c,30);
+            Test(c.PoseNow==Pose.Walk && c.Face==-1 && c.X<x,"walk away in the new direction");
+            c.Perform(Pose.Listen);
+            Test(Until(c,Pose.Listen,30),"sit before listening");
+            Run(c,48);
+            int phase=c.TailFrame;
+            c.Perform(Pose.Listen);
+            Test(phase>0 && c.TailFrame==phase && c.Age==0,"the ear clip does not restart the tail");
+            c.Perform(Pose.Sprawl);
+            Test(Until(c,Pose.Lie,5) && Until(c,Pose.Uncurl,40) && Until(c,Pose.Sprawl,60),
+                "lie down and uncurl before a side nap");
+            Run(c,500);
+            c.ChangeCoat(Look.Ragdoll);
+            Test(c.Bed!=null && c.PoseNow==Pose.Sprawl && c.Age>8,"remember side naps and keep sleeping across coats");
+            c.Forget();
+            c.Rest(true);
+            Run(c,1400);
+            Test(c.Bed==null && c.Quiet && c.PoseNow==Pose.Sprawl,"forget remains effective during a held side nap");
+            c.RequestExplore();
+            Test(c.PoseNow==Pose.CurlBack && Longhair.Frame(c)==15 && Until(c,Pose.Stretch,50),
+                "curl back before waking");
+            c.Resize(area,1,820);
+            c.SetSteps(new[]{new Point(320,562)});
+            c.Explore();
+            Test(c.PoseNow==Pose.Pivot && Until(c,Pose.Land,430) && c.Perched && c.X==320,
+                "turn automatically without losing the intended icon");
+            c.Perform(Pose.Sprawl);
+            Test(Until(c,Pose.Sprawl,240) && !c.Perched && c.Y==area.Bottom,"side naps need room on the floor");
+            c.Perform(Pose.Pivot);
+            Test(Until(c,Pose.Pivot,180),"wake up before turning");
+            c.Carry(562,280);
+            c.Release();
+            Run(c,7);
+            double progress=c.Flight;
+            c.ChangeCoat(Look.Ginger);
+            Test(c.PoseNow==Pose.Leap && c.Flight==progress && c.Appearance==Look.Ginger,"coat change during a drop");
+            c=AtWindow();
+            Until(c,Pose.Land);
+            c.Perform(Pose.Pivot);
+            Test(Until(c,Pose.Pivot,150) && !c.Visiting && c.Y==area.Bottom,"get off the window before turning");
+            c=new Cat(area,1,21);
+            c.Playful=false;
+            bool heard=false,sprawled=false;
+            for (int i=0;i<30000 && !(heard && sprawled);i++)
+            {
+                c.Tick(.05);
+                heard |= c.PoseNow==Pose.Listen;
+                sprawled |= c.PoseNow==Pose.Sprawl;
+            }
+            Test(heard && sprawled,"listen and nap on the side without tray input");
+        }
+
         static void LonghairArtwork()
         {
             int n=0;
-            bool boundary=true,contact=true,nonempty=true;
+            bool boundary=true,contact=true,turnContact=true,softEdge=false;
             using (var art=new Longhair())
             using (var image=new Bitmap(Longhair.Width,Longhair.Height))
             using (var g=Graphics.FromImage(image))
             {
+                foreach (Look look in new[]{Look.Ginger,Look.Blue,Look.Ragdoll})
                 foreach(Pose pose in Enum.GetValues(typeof(Pose)))
                 {
-                    if(pose==Pose.Rise || pose==Pose.Wake) continue; // reverse Settle or Lie
+                    if(pose==Pose.Rise || pose==Pose.Wake || pose==Pose.CurlBack) continue; // reverse clips
                     int variants=(pose==Pose.Aim || pose==Pose.Gather || pose==Pose.Land) ? 2 : 1;
                     for (int v=0;v<variants;v++)
                     for(int i=0;i<Longhair.Count(pose);i++)
                     {
                         g.Clear(Color.Transparent);
-                        art.DrawFrame(g,Longhair.Pivot,Longhair.Floor,1,1,pose,i,v==1);
+                        art.DrawFrame(g,Longhair.Pivot,Longhair.Floor,1,1,pose,i,v==1,look,i%24);
                         int filled=0;
                         for(int y=4;y<image.Height;y+=8)
                             for(int x=4;x<image.Width;x+=8)
-                                if(image.GetPixel(x,y).A>90) filled++;
-                        nonempty &= filled>35;
+                            {
+                                int a=image.GetPixel(x,y).A;
+                                if (a>90) filled++;
+                                if (a>0 && a<255) softEdge=true;
+                            }
+                        if (filled<=(pose==Pose.Swish?6:35))
+                            throw new Exception("Sparse frame "+look+" "+pose+" "+i+" "+filled);
                         bool grounded=false;
                         for(int x=0;x<image.Width;x++)
                         {
@@ -459,11 +530,14 @@ namespace SillCat
                             if(image.GetPixel(x,Longhair.Floor+1).A>0)boundary=false;
                         }
                         if(pose==Pose.Walk)contact &= grounded;
+                        if(pose==Pose.Pivot)turnContact &= grounded;
                         n++;
                     }
                 }
-                Test(nonempty && n==438,"decode and draw every longhair frame");
+                Test(n==1650,"decode and draw all 1650 frames across three coats");
                 Test(contact,"walk keeps paws on the baseline");
+                Test(turnContact,"a paw stays planted throughout each turn");
+                Test(softEdge,"indexed sheets retain translucent fur edges");
                 Test(boundary,"no fur below the contact plane");
                 g.Clear(Color.Transparent);
                 art.DrawFrame(g,134,160,1,-1,Pose.Walk,1);
@@ -548,10 +622,27 @@ namespace SillCat
                     var play=Entry(menu,"玩耍与窗口","Play and windows").DropDownItems;
                     Test(Entry(play,"沿窗口散步","Walk on windows").Checked &&
                         !Entry(play,"主动追逐和玩耍","Chase and play on its own").Checked,"restore independent play and window settings");
+                    var coats=Entry(menu,"外观","Appearance").DropDownItems;
+                    Test(coats.Count==4 && Entry(coats,"插画猫","Classic illustration").Checked,"keep the legacy classic coat");
+                    Entry(coats,"英短蓝猫","British Blue").PerformClick();
+                    Test(Array.IndexOf(File.ReadAllLines(prefs),"coat=blue")>=0,"save blue coat");
+                    Entry(coats,"海豹双色布偶","Seal bicolor Ragdoll").PerformClick();
                     Entry(home,"清除所有小窝与习惯","Forget all homes and habits").PerformClick();
                     Test(!form.Visible && Habits.Load(habits).Encode().Length==1 &&
                         Array.IndexOf(File.ReadAllLines(prefs),"temper=Shy")>=0,
                         "forget in tray keeps appearance and temperament");
+                }
+                using (var form=new PetWindow(root))
+                {
+                    rebuild.Invoke(form,null);
+                    var menu=((ContextMenuStrip)tray.GetValue(form)).Items;
+                    var coats=Entry(menu,"外观","Appearance").DropDownItems;
+                    Test(Entry(coats,"海豹双色布偶","Seal bicolor Ragdoll").Checked,"reload the Ragdoll coat");
+                    var actions=Entry(menu,"小动作","Actions").DropDownItems;
+                    Entry(actions,"听一听","Listen").PerformClick();
+                    Entry(actions,"转个身","Turn around").PerformClick();
+                    Entry(actions,"侧卧小睡","Nap on one side").PerformClick();
+                    Test(!form.Visible,"new tray actions work in the hidden window");
                 }
             }
             finally { Directory.Delete(root,true); }
@@ -623,6 +714,7 @@ namespace SillCat
                 WindowWalk();
                 Playtime();
                 Artwork();
+                NewMoves();
                 LonghairArtwork();
                 if (Array.IndexOf(args,"--shell")>=0) Shell();
                 Console.WriteLine(passes+" checks passed");

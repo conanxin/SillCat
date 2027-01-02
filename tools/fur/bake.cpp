@@ -1,4 +1,6 @@
 #include "rig.h"
+#include "palette.h"
+#include <filesystem>
 namespace fur {
 void link(Groom &g,int seed,V a,V b,float radius,float fluff,V col,float brightness,Coat coat,int density){
     V d=b-a;
@@ -40,11 +42,24 @@ void leg(Groom &g,const Rig &r,int i){
             {3.6f,4.6f,2.3f},basis,Coat::Sock,ivory,1.05f,{1,0,0},lum,590);
     }
 }
-void render(Canvas &can,const string &name,float t){
+void render(Canvas &can,const string &name,float t,Breed breed){
     Rig r=pose(name,t);
-    Groom g{can};
+    Groom g{can,breed};
+    if(name=="Pivot"){
+        float a=pivotAngle(t);can.cosine=cosf(a);can.sine=sinf(a);
+        can.reverse=t>.5f;
+    }
+    if(name=="Listen")g.otherEar=12*bump((t-.49f)*17)+6*bump((t-.83f)*22);
+    if(name=="Swish"){
+        g.tail(r.hip-ex*13-ey*12,r.tailA,r.tailB,r.tailEnd);
+        return;
+    }
     if(name=="Walk" || name=="Trot" || name=="Climb" || name=="Wiggle" || name=="Bow")
         g.sweep=(name=="Trot"?.21f:.12f)*(.8f+.4f*sinf(2*tau*t-.84f));
+    if(g.blue()){
+        // Short, strong neck and a rounder trunk. Paw contacts remain unchanged.
+        r.head.x-=3;r.chest.x-=3;r.hip.x+=3;
+    }
     V hips=r.hip,shoulder=r.chest;
     Basis body=Basis::along(shoulder-hips);
     V y=body.y*cosf(r.twist)+body.z*sinf(r.twist);
@@ -52,7 +67,7 @@ void render(Canvas &can,const string &name,float t){
     body.y=y;body.z=z;
     V mid=mix(hips,shoulder,.48f);
     float length=(shoulder-hips).len();
-    g.volume(1,mid,{length*.5f+23,26+4*r.curl,23},body,
+    g.volume(1,mid,{length*.5f+23,(g.blue()?30.f:26.f)+4*r.curl,g.blue()?26.f:23.f},body,
         Coat::Back,ginger,10,{-1,.79f,0},1,55000);
     g.volume(2,hips-body.x*1.2f,{26,27,21},body,
         Coat::Flank,ginger,10,{-1,.71f,0},.96f,25500);
@@ -64,7 +79,7 @@ void render(Canvas &can,const string &name,float t){
     g.volume(5,shoulder+body.x*3,{21,28,21},body,Coat::Chest,
         {224,141,64},10,{-.18f,.92f,0},.98f,26000);
     for(int i=0;i<4;i++)leg(g,r,i);
-    g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
+    if(name!="Watch" && name!="Listen")g.tail(hips-ex*13-y*12,r.tailA,r.tailB,r.tailEnd);
     g.head(r.head,r.yaw,r.pitch,r.roll,r.blink,r.flick,r.tongue);
 }
 struct Clip { string name;int frames;bool loop; };
@@ -75,24 +90,27 @@ const vector<Clip> clips={
     {"Stretch",32,false},{"Roll",40,false},{"Settle",8,false},{"Lie",10,false},
     {"PerchedAim",8,false},{"PerchedGather",6,false},{"PerchedLand",6,false},
     {"Blink",20,false},{"Flinch",16,false},
-    {"Trot",20,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false}
+    {"Trot",20,true},{"Climb",24,true},{"Bow",28,false},{"Wiggle",20,false},
+    {"Pivot",24,false},{"Uncurl",16,false},{"Sprawl",24,true},
+    {"Listen",24,false},{"Swish",24,true}
 };
-void bake(Clip c,string out){
+void bake(Clip c,string out,Breed breed){
     int cols=min(8,c.frames),rows=(c.frames+cols-1)/cols;
     Bytes image(W*cols*H*rows*4);
     #pragma omp parallel for schedule(dynamic)
     for(int i=0;i<c.frames;i++){
         Canvas canvas;
-        render(canvas,c.name,float(i)/(c.frames-(c.loop?0:1)));
+        render(canvas,c.name,float(i)/(c.frames-(c.loop?0:1)),breed);
         canvas.copy(image,cols*W,(i%cols)*W,(i/cols)*H);
     }
-    png(out+"/"+c.name+".png",W*cols,H*rows,image);
+    Palette{}.write(out+"/"+c.name+".png",W*cols,H*rows,image);
     fprintf(stderr,"%s: %d frames\n",c.name.c_str(),c.frames);
 }
 }
 int main(int argc,char **args){
     using namespace fur;
-    if(argc==2&&string(args[1])=="--proof"){
+    string looks=argc>2?args[2]:"all";
+    if(argc>1&&string(args[1])=="--proof"){
         Bytes image(W*3*H*4*4);
         vector<pair<string,float>> samples={{"Walk",0},{"Walk",.21f},{"Watch",.2f},
           {"Wash",.53f},{"Groom",.45f},{"Nap",.35f},
@@ -101,12 +119,21 @@ int main(int argc,char **args){
         #pragma omp parallel for
         for(int i=0;i<12;i++){
             Canvas can;
-            render(can,samples[i].first,samples[i].second);
+            render(can,samples[i].first,samples[i].second,Breed::Ginger);
+            if(samples[i].first=="Watch")render(can,"Swish",.2f,Breed::Ginger);
             can.copy(image,W*3,(i%3)*W,(i/3)*H);
         }
         png("build/proof.png",W*3,H*4,image);
         return 0;
     }
-    for(auto &clip:clips)
-        if(argc==1||clip.name==args[1])bake(clip,"assets/ginger");
+    bool any=false;
+    for(auto item:vector<pair<string,Breed>>{{"ginger",Breed::Ginger},{"blue",Breed::Blue},{"ragdoll",Breed::Ragdoll}}){
+        if(looks!="all" && item.first!=looks)continue;
+        string out="assets/"+item.first;
+        filesystem::create_directories(out);
+        for(auto &clip:clips)if(argc==1||string(args[1])=="all"||clip.name==args[1]){
+            any=true;bake(clip,out,item.second);
+        }
+    }
+    return any?0:1;
 }

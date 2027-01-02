@@ -83,6 +83,49 @@ Rig asleep(float t=0){
     r.flick=4*sinf(tau*t*3)*bump((t-.63f)*12);
     return r;
 }
+// Pivot about the center between the two pairs of paws. Planted paws retain
+// their world-space contact until their own part of the step begins.
+float pivotAngle(float t){return pi*ease(t);}
+V spin(V v,float a){
+    return {v.x*cosf(a)-v.z*sinf(a),v.y,v.x*sinf(a)+v.z*cosf(a)};
+}
+Rig turning(float t){
+    Rig r;float a=pivotAngle(t),lift=sinf(pi*t);
+    r.hip.y+=4*lift;r.chest.y-=2*lift;
+    r.head.y-=6*lift;r.head.z+=12*lift;
+    r.yaw=a+1.17f*(1-2*ramp(0,.78f,t));
+    r.pitch-=.11f*lift;r.roll=.11f*sinf(t*tau);
+    r.flick=4*bump((t-.21f)*16);
+    V center={170,0,0};
+    for(int i=0;i<4;i++){
+        float phase=(i<2?.125f:0)+(i%2?.25f:0);
+        float s=0,raise=0;
+        for(int j=0;j<2;j++){
+            float u=sat((t-phase-.5f*j)/.125f);
+            s+=.5f*ease(u);
+            raise+=sinf(pi*u);
+        }
+        V start=r.paws[i]-center, end=r.paws[i^1]-center;
+        end.z=-end.z;
+        // Stay near the joint between footfalls, avoiding overextended ankles.
+        r.paws[i]=center+spin(mix(start,end,t),(pi*s-a)*.56f)-ey*(raise*13);
+    }
+    r.tailA.y-=14*lift;r.tailB.y-=53*lift;r.tailEnd.y-=67*lift;
+    r.tailEnd.z-=68*lift;r.tailB.z-=46*lift;r.tailEnd.x+=22*lift;
+    return r;
+}
+Rig onSide(float t){
+    Rig r=asleep();
+    float breath=sinf(tau*t),dream=bump((t-.58f)*15);
+    r.hip={117,131+breath*.75f,0};r.chest={198,129+breath*2,0};
+    r.head={233,129+breath*.6f,12};
+    r.twist=.93f;r.roll=-.85f;r.yaw=.45f;r.pitch=.11f;
+    r.paws[0]={78,151,-6};r.paws[1]={91,153,27};
+    r.paws[2]={256,149,-8};r.paws[3]={267+2*dream,153,26};
+    r.tailA={71,133,15};r.tailB={44,158,41};r.tailEnd={25+5*breath,135+6*breath,38};
+    r.flick=6*dream;r.curl=.5f;
+    return r;
+}
 Rig crouching(){
     Rig r;r.hip={134,107,0};r.chest={199,104,0};r.head={233,73,0};r.pitch=-.32f;
     r.tailA={77,78,0};r.tailB={86,143,1};r.tailEnd={26,134,5};
@@ -100,6 +143,30 @@ Rig compact(){
 }
 Rig pose(const string &name,float t){
     Rig r;float wave=sinf(tau*t);
+    if(name=="Pivot")return turning(t);
+    if(name=="Sprawl")return onSide(t);
+    if(name=="Uncurl"){
+        r=blend(asleep(),onSide(0),ease(t));
+        r.head.y-=11*sinf(pi*t);
+        r.paws[3].y-=10*sinf(pi*t);
+        return r;
+    }
+    if(name=="Swish"){
+        r=sitting();
+        float k=.5f-.5f*cosf(tau*t);
+        r.tailB.y-=22*k;r.tailEnd.y-=48*k;
+        r.tailEnd.x+=23*k+5*wave;r.tailEnd.z+=18*wave;
+        return r;
+    }
+    if(name=="Listen"){
+        r=sitting();
+        float k=ramp(0,.38f,t)*ramp(1,.68f,t);
+        r.yaw-=.54f*k;r.roll=.25f*k;
+        r.head=r.head+V{4,-3,4}*k;r.chest.y-=2*k;
+        r.blink=.4f*bump((t-.78f)*19);
+        r.flick=10*bump((t-.2f)*15)+6*bump((t-.64f)*17);
+        return r;
+    }
     if(name=="Walk"||name=="Trot"||name=="Climb")return gait(t,name=="Trot",name=="Climb");
     if(name=="Wiggle"){
         float k=ramp(0,.42f,t)*ramp(1,.86f,t);

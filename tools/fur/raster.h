@@ -64,6 +64,15 @@ struct Random {
 using Bytes=vector<unsigned char>;
 struct Pixel {float z=-1000; V col;};
 struct Canvas {
+    float cosine=1,sine=0;
+    bool reverse=false;
+    V view(V v)const{return {cosine*v.x-sine*v.z,v.y,sine*v.x+cosine*v.z};}
+    V project(V p)const{
+        if(cosine==1 && sine==0)return p;
+        V q=view(p-ex*170);
+        if(reverse)q.x=-q.x;
+        return q+ex*170;
+    }
     vector<Pixel> pix=vector<Pixel>(X*Y);
     void dotAt(int x,int y,float depth,V c){
         if(unsigned(x)>=X||unsigned(y)>=int(floorY*S))return;
@@ -71,6 +80,7 @@ struct Canvas {
         if(depth>=p.z){p.z=depth;p.col=c;}
     }
     void stroke(V a,V b,float width,V c,float end=0.5f){
+        a=project(a);b=project(b);
         V delta=b-a;
         int n=max(1,int(max(abs(delta.x),abs(delta.y))*S*1.05f+.5f));
         float inv=1.f/n;

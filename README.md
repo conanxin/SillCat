@@ -1,14 +1,26 @@
 # SillCat · 窗台猫
 
-一只住在 Windows 桌面上的长毛橘猫。它沿着任务栏散步，把你摆放的图标当作台阶，挑个高处蜷起来睡觉。
+一只住在 Windows 桌面上的猫。它沿着任务栏散步，把你摆放的图标当作台阶，挑个高处蜷起来睡觉。
 
 [**下载 Windows 免安装包**](https://github.com/conanxin/SillCat/releases/latest/download/SillCat-Windows.zip) · [版本记录与校验值](https://github.com/conanxin/SillCat/releases) · [设计与实现](docs/design.md) · [English](#english)
 
-![橘猫从窗口侧边爬上窗沿，跟着窗口移动，下地追指针、扑萤火虫](docs/sillcat.gif)
+![长毛橘猫转身，英短蓝猫侧耳倾听，海豹双色布偶侧卧小睡](docs/sillcat.gif)
 
-*[20 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.4.0/SillCat-v0.4.0.mp4)使用程序的实际动作和绘图代码。桌面、照片窗口、鼠标与字幕由脚本绘制。*
+*[20 秒演示](https://github.com/conanxin/SillCat/releases/download/v0.5.0/SillCat-v0.5.0.mp4)使用程序的实际动作和绘图代码，桌面和字幕由脚本绘制。另有[窗口攀爬与追逐演示](https://github.com/conanxin/SillCat/releases/download/v0.4.0/SillCat-v0.4.0.mp4)。*
 
-## 0.4.0 · 窗沿散步
+## 0.5.0 · 转过身来
+
+解压后双击 `SillCat.exe`，按 **Win + D** 看桌面。右键猫或通知区域的小猫图标，选 **外观**。默认的长毛橘猫有一圈蓬松的胸毛。换成英短蓝猫，可以看到圆脸、短毛和琥珀色眼睛。海豹双色布偶有蓝眼睛、白色面纹和深色蓬尾。原来的插画猫也保留在菜单里。
+
+**小动作** 里有三个新选择。
+
+- **转个身**。先看向你，交替挪动前后爪，再朝反方向走几步。地面散步需要折返时，它也会自己转身。
+- **听一听**。歪头时，两只耳朵先后轻动。再点一次，留意尾巴还会顺着原来的节奏摆动。
+- **侧卧小睡**。它先蜷起身体，再把爪子伸出去，侧卧约 16 秒。试试在它熟睡时换成另一种写实外观，呼吸会接着上一帧继续。选 **过来走走** 可以叫醒它。
+
+三种写实外观共用动作、性格和小窝，同时只显示一只猫。插画猫保留简化动作。旧版用户请先从通知区域退出程序，再运行新版。
+
+## 窗沿散步
 
 想看猫从窗口侧边爬上去，可以给它留一条路。
 
@@ -23,7 +35,7 @@
 - 在猫前方的桌面空白处连续移动鼠标，它会小跑几步，伸爪试着碰指针。指针移到工作窗口里，它会停下。开启鼠标穿透后不会追逐。
 - 等猫站在地面上，选 **玩耍与窗口 → 放一只萤火虫**。它会压低身子，摆摆尾巴，小跑、扑跳，最后试着抓住那点光。
 - 平时它也会自己玩。关闭 **主动追逐和玩耍** 可停用自动追逐与随机萤火虫。仍可手动放出萤火虫，轻轻靠近时也能看到慢眨眼。
-- 长毛猫有了站姿伸展，散步、小跑和侧边攀爬各有独立步态。两套外观都能爬窗和追逐。
+- 三种写实外观都有站姿伸展，散步、小跑和侧边攀爬各有独立步态。四种外观都能爬窗和追逐。
 
 ## 性格与习惯
 
@@ -58,7 +70,7 @@
 | 单击猫 | 眯眼仰头或冒出一颗心。清醒时相隔至少 3 秒的抚摸会增加熟悉程度 |
 | 按住拖动、松手 | 靠近图标或启用的窗口上沿会落在上面，其他地方回到地面 |
 | 右键猫或通知区域图标 | 选性格、指定小窝、换大小、切换显示器、隐藏或退出 |
-| 打开「小动作」或「外观」 | 让长毛猫伸懒腰、翻身、舔毛，或换成插画猫 |
+| 打开「小动作」或「外观」 | 让猫转身、倾听、侧卧、伸懒腰、翻身、舔毛，或切换外观 |
 | 关闭「把图标当台阶」 | 停止轮询桌面图标。窗口散步可单独控制 |
 | 打开「鼠标穿透」 | 点击直接交给下层窗口。从通知区域关闭此选项 |
 | 打开「总在最前面」 | 允许猫盖在工作窗口上，检测到占满屏幕的前台窗口时仍暂时隐藏 |
@@ -77,7 +89,7 @@
 
 ## 从源码构建
 
-在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 438 帧毛发动画](tools/fur/README.md)时需要 C++ 工具。
+在 Windows PowerShell 中进入项目根目录。使用系统 .NET Framework 的 C# 编译器，无需 NuGet 或 Visual Studio。仓库包含预先绘制的 PNG，构建时自动嵌入 EXE。仅在[重新生成 1,650 帧毛发动画](tools/fur/README.md)时需要 C++ 工具。
 
 ```powershell
 .\build.ps1 -Test -Package
@@ -103,7 +115,9 @@ Choose **Personality → Curious, Shy or Sleepy**. A shy cat may flinch at a qui
 
 Let it sleep somewhere for eight visible seconds or choose **Home and habits → Make this spot home**. Move it away, then try **Nap at home**. It finds a route across the current icons or sleeps on the floor below a missing ledge. **Stay asleep** keeps it where it is until you wake it. Your play and sleep requests influence six local four-hour periods. **Forget all homes and habits** resets those preferences and familiarity on all displays.
 
-The default ginger longhair includes 438 transparent frames. Use **Actions** to stretch, roll over or groom. The cat comes down from an icon before stretching or rolling. Choose **Appearance → Classic illustration** for the original style. Quit an older copy before launching this version.
+Under **Appearance**, pick the default Ginger longhair, British Blue, Seal bicolor Ragdoll or Classic illustration. One cat lives on the desktop at a time. Each of the three rendered coats has 550 frames. Switch between them mid-stride or mid-nap without restarting the animation. Quit an older copy before launching this version.
+
+Try **Actions → Turn around**, **Listen** or **Nap on one side** with a rendered coat. The ears twitch in turn while the tail keeps its own rhythm. The cat comes down from a ledge to turn or sprawl. A side nap lasts about 16 seconds. Choose **Go exploring** to wake the cat, or **Stay asleep** to let it rest longer.
 
 Right-click the cat or its tray icon for size, display, nap, always-on-top, click-through, hide and quit. If click-through is on, use the tray icon. The app uses desktop icon bounds and, optionally, window geometry. Window titles and contents are never collected. No network, tracking, file moves, setup or autostart. Settings and a small numeric habit file live under `%LOCALAPPDATA%\SillCat`. Display order changes can affect which home is recalled. This build is unsigned.
 
@@ -111,4 +125,4 @@ Build with `.\build.ps1 -Test -Package` in Windows PowerShell. No external packa
 
 ## 灵感与许可
 
-灵感来自 Mac 上的 [Kinako](https://cat-kinako.app/en/)。SillCat 是独立制作的 Windows 项目，猫的两套造型、毛发渲染工具、动画、行为逻辑和示例桌面均随源码提供。MIT 许可见 [LICENSE](LICENSE)。
+灵感来自 Mac 上的 [Kinako](https://cat-kinako.app/en/)。SillCat 是独立制作的 Windows 项目，猫的四套造型、毛发渲染工具、动画、行为逻辑和示例桌面均随源码提供。MIT 许可见 [LICENSE](LICENSE)。

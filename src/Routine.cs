@@ -48,7 +48,7 @@ namespace SillCat
         {
             Memory.Clear();
             Returning=false;
-            napRecorded=PoseNow==Pose.Nap;
+            napRecorded=Sleeping;
             nextBond=0;
         }
         void RecordNap()
@@ -115,8 +115,8 @@ namespace SillCat
             Returning=true;
             target=null;
             if (OnWindow) { Dismount(); return; }
-            if (LongCoat && PoseNow==Pose.Nap) { WakeUp(); return; }
-            if (LongCoat && !Perched && Seated) { Set(Pose.Rise,.36); return; }
+            if (UsesSheets && Sleeping) { WakeUp(); return; }
+            if (UsesSheets && !Perched && Seated) { Set(Pose.Rise,.36); return; }
             Route();
         }
         void Route()
@@ -142,16 +142,17 @@ namespace SillCat
         }
         void Sleep(bool fallback)
         {
+            bool sideNap=UsesSheets && !Returning && !fallback && !Perched && !Visiting && rng.Next(2)==0;
             Returning=false;
             double seconds=9+rng.Next(11)+Math.Max(0,SleepChance-20)*.35;
-            Relax(Pose.Nap,seconds);
+            Relax(sideNap?Pose.Sprawl:Pose.Nap,seconds);
             napRecorded=fallback;
         }
 
         internal void Notice(Point pointer,double speed=340)
         {
             if (Quiet || Returning || (Visiting && !OnWindow) || Clock<nextPaw ||
-                !(PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Wash || PoseNow==Pose.Groom)) return;
+                !(PoseNow==Pose.Walk || PoseNow==Pose.Watch || PoseNow==Pose.Wash || PoseNow==Pose.Listen || PoseNow==Pose.Groom)) return;
             double dx=(pointer.X-X)/Scale,dy=(Y-pointer.Y)/Scale;
             if (Math.Abs(dx)<17 || Math.Abs(dx)>113 || dy<12 || dy>110) return;
             if ((dx<0 && X-Area.Left<97*Scale) || (dx>0 && Area.Right-X<97*Scale)) return;
